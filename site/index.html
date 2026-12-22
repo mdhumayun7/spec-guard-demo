@@ -65,16 +65,19 @@
       </div>
       <div class="panel demo-card" id="ov-demo" aria-live="polite"></div>
     </div>
+    <h2 class="sec-h">The architecture, running</h2>
+    <p class="sec-p">The two figures of the dissertation, each with one real test question passing through its numbered blocks.</p>
+    <div class="panel runs" id="ov-run"></div>
     <h2 class="sec-h">Two systems, for two kinds of sentence</h2>
-    <p class="sec-p">Both write a program, run it in a closed sandbox and check it. They differ in what they protect against.</p>
+    <p class="sec-p">Both write a program and run it on the picture through the same frozen perception API. They differ in where the checks stand: the router checks the question before a program is written, Spec-Guard checks the program and its answer.</p>
     <div class="duo">
       <article class="panel">
         <h3>A. Decidable router</h3>
         <p class="duo-q">“the second drink from the left in the third row”</p>
         <ol>
-          <li>A language model rewrites the sentence into one fixed pattern.</li>
-          <li>Two yes-or-no tests decide whether that pattern can be trusted.</li>
-          <li>If it can, plain code writes the program. If not, a language model does.</li>
+          <li>A language model rewrites the sentence into one fixed pattern, and a rule parser reads it.</li>
+          <li>A decidable check asks: was it parsed, and is every part of it in the sentence?</li>
+          <li>Yes: plain code writes the program (route T). No: a language model writes it (route P).</li>
         </ol>
         <p class="muted small">Protects against programs that mix up rows and columns, and against a rewrite that says more than the sentence did.</p>
         <div class="ctas"><a class="btn primary" href="#how?sys=router">Simulate the router</a><a class="btn" href="#how?at=film-router">Watch it</a></div>
@@ -83,16 +86,16 @@
         <h3>B. Spec-Guard</h3>
         <p class="duo-q">“black van in front of cab”</p>
         <ol>
-          <li>A language model writes a program without ever seeing the picture.</li>
-          <li>The program runs and returns one region.</li>
-          <li>Two checks look at that region. One objection, and the detector’s own answer is used instead.</li>
+          <li>A frozen code model reads a prompt specification and writes a program. It never sees the picture.</li>
+          <li>A static check reads the program before it may run. The restricted run returns one region.</li>
+          <li>Two result checks look at that region. If any check fails, the detector’s own box is used instead.</li>
         </ol>
         <p class="muted small">Protects against a program that runs without an error and is still wrong.</p>
         <div class="ctas"><a class="btn primary" href="#how?sys=guard">Simulate the checks</a><a class="btn" href="#how?at=film-guard">Watch it</a></div>
       </article>
     </div>
     <h2 class="sec-h">Where it leads, and where it does not</h2>
-    <p class="sec-p">The same questions, answered by this work and by Qwen3-VL-8B, a vision-language model that draws the box directly. Counting and saying “nothing here” favour programs. Naming one object favours the vision-language model.</p>
+    <p class="sec-p">The same questions, answered by this work and by Qwen3-VL-8B, a vision-language model that draws the box directly. Counting questions in the wording of the OpenRef benchmark and saying “nothing here” favour programs. Naming one object, and counting sentences written freely by people, favour the vision-language model.</p>
     <div class="panel pad" id="ov-lead"></div>
   </section>
 
@@ -100,13 +103,13 @@
   <section class="view" id="v-how" aria-labelledby="h-how">
     <div class="view-head">
       <div><h2 id="h-how">How it works</h2>
-        <p>Pick a system and a question, then run it. Every block shows what goes in, what comes out and why, on a real test picture. You can stop at any block, step through, or ask a counting question of your own.</p></div>
+        <p>These are the two architecture figures of the dissertation, running. Pick a system and a question and follow it through the numbered blocks: what goes in, what comes out and why, on a real test picture. Guess the answer first, break a program, or switch to the whole test set to see how many questions take each arrow.</p></div>
     </div>
     <div id="how-sim"><p class="muted">Loading the simulator</p></div>
     <div class="how-sec" id="films"><h2 class="how-h">The two systems on video</h2>
-      <p class="lead">Each video follows one or two real test questions through every block, with narration. They are filmed from the simulator above, so they show the same archived runs.</p>
+      <p class="lead">Each video follows two real test questions through every numbered block, with narration. They are filmed from the simulator above, so they show the same figure and the same archived runs.</p>
       <div class="films" id="how-films"></div></div>
-    <div class="how-sec" id="parts"><h2 class="how-h">Every component</h2>
+    <div class="how-sec" id="parts"><h2 class="how-h">Every block of the two figures</h2>
       <p class="lead">The model or rule behind each block, when it was fixed, and the file that runs it. The live service imports the same code as the experiments.</p>
       <div class="comp" id="how-comp"></div></div>
     <div class="how-sec" id="words"><h2 class="how-h">Words used on this site</h2>
@@ -118,7 +121,7 @@
   <section class="view" id="v-findings" aria-labelledby="h-findings">
     <div class="view-head">
       <div><h2 id="h-findings">Findings against 2026 systems</h2>
-        <p>The pipeline running step by step, then the comparison with a 2026 vision-language model on two 2026 benchmarks, what the checks accept, what it costs, every registered hypothesis and every limit. Each number is read from an archived result file named on its panel.</p></div>
+        <p>The comparison with a 2026 vision-language model on two 2026 benchmarks, what the checks accept, what it costs, the registered hypotheses of Phase 2B and the limits. Each number is read from an archived result file named on its panel.</p></div>
     </div>
     <div class="res-grid" id="fx"></div>
   </section>
@@ -153,8 +156,8 @@
           <div class="sugg" id="sugg" aria-label="Example expressions"></div>
         </div>
         <div class="two-sel">
-          <div><label class="fld" for="opt-writer">Program writer</label><select id="opt-writer"></select></div>
-          <div id="cond-wrap"><label class="fld" for="opt-cond">Prompt</label>
+          <div><label class="fld" for="opt-writer">Code LLM</label><select id="opt-writer"></select></div>
+          <div id="cond-wrap"><label class="fld" for="opt-cond">Prompt specification</label>
             <select id="opt-cond"><option value="c5" selected>C5, full specification</option><option value="c4">C4, conditional depth</option><option value="c3">C3, depth API</option><option value="c2">C2, grounding notes</option><option value="c1">C1, API only</option></select></div>
         </div>
         <label class="switch" id="pt-wrap"><input type="checkbox" id="opt-pt" checked><span>Property test<small id="pt-note">DeepSeek-Coder-V2-Lite writes a test for the expression and runs it on the answer (E22, E24).</small></span></label>

@@ -165,3 +165,19 @@ export function decide({ whole, outcome }) {
   if (REJECT[outcome]) why.push(REJECT[outcome]);
   return { fallback: why.length > 0, why };
 }
+
+/* ---- scores, as scripts/openref_score.py match(): one to one, greedy by descending IoU, IoU >= 0.5 ---- */
+export function f1(boxes, gt) {
+  const pairs = boxes.flatMap((b, i) => gt.map((g, j) => [iou(b, g), i, j])).filter(p => p[0] >= .5).sort((p, q) => q[0] - p[0]), a = new Set(), b = new Set();
+  let tp = 0;
+  for (const [, i, j] of pairs) if (!a.has(i) && !b.has(j)) { a.add(i); b.add(j); tp++; }
+  return boxes.length + gt.length ? 2 * tp / (boxes.length + gt.length) : 1;
+}
+
+/* ---- three ways to break a program on purpose. Each one makes the static check G1 fire on every program;
+        deploy/check_sim.mjs runs the real check (guard/checks.py g1_fires) on the results. ---- */
+export const BREAK = {
+  paren: { t: "Drop a closing bracket", why: "does not parse", f: s => s.includes("ImagePatch(image)\n") ? s.replace("ImagePatch(image)\n", "ImagePatch(image\n") : `${s.trimEnd()}(` },
+  name: { t: "Rename the function", why: "no execute_command", f: s => s.replaceAll("def execute_command(", "def answer(") },
+  word: { t: "Return a word, not a region", why: "every return is a non-patch literal", f: s => s.replace(/return\b[^\n]*/g, 'return "left"') }
+};

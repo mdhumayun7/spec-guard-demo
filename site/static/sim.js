@@ -1,12 +1,14 @@
 // Block-by-block simulator of the two architectures (page "How it works").
 //
-// Every block shows its input and its output on a real test image. Two kinds of block, named on the page:
+// The diagram is the figure of the dissertation (arch.js): the same numbered blocks, arrows and symbols. Every
+// block shows its input and its output on a real test image. Two kinds of block, named on the page:
 //   "archived"  output of a model (SAM 3, the code models, Qwen3-VL-8B), read from the archived run
 //   "computed"  a rule that runs here, in the browser (sim-core.js, checked by deploy/check_sim.mjs)
 // The picture is a pure function of the time (render), so the same code plays, steps, scrubs and is
-// filmed for the two videos (deploy/media/render_videos.py).
+// filmed for the two videos (deploy/media/render_films.py).
 
 import * as C from "./sim-core.js";
+import * as A from "./arch.js";
 
 let E = null;                 // helpers handed over by app.js: h, $, $$, f2, pyHtml, api, orImg, rcImg, reduced
 const DATA = {};
@@ -20,43 +22,8 @@ const plural = (n, w) => `${n} ${n === 1 ? w : many(w)}`;
 const horizontal = s => s === "left" || s === "right";
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const ease = x => { x = clamp(x); return x < .5 ? 2 * x * x : 1 - (2 - 2 * x) ** 2 / 2; };
-
-/* ------------------------------------------------------------------ the two schematics */
-const RACK = (x, rows) => ({ x, y: 8, w: 214, h: 224, rows: rows.map((r, i) => ({ ...r, x: x + 8, y: 40 + i * 37, w: 198, h: 33 })) });
-export const SCHEMA = {
-  router: {
-    nodes: [
-      { id: "in", x: 4, y: 92, w: 110, t: "Input", s: "picture, sentence" },
-      { id: "norm", x: 144, y: 92, w: 142, t: "Normaliser", s: "Qwen2.5-Coder-7B", cls: "p" },
-      { id: "route", x: 316, y: 92, w: 142, t: "Route check", s: "two yes-or-no tests", cls: "g" },
-      { id: "tmpl", x: 566, y: 22, w: 200, t: "Template program", s: "no language model", cls: "t" },
-      { id: "gen", x: 526, y: 162, w: 150, t: "Program writer", s: "Qwen2.5-Coder-7B", cls: "p" },
-      { id: "g12", x: 706, y: 162, w: 130, t: "Text checks", s: "G1 and G2", cls: "g" },
-      { id: "out", x: 1126, y: 92, w: 110, t: "Answer", s: "boxes, record", cls: "t" }],
-    rack: RACK(872, [{ id: "find", t: "find()", s: "SAM 3" }, { id: "group", t: "group_lines()", s: "rows, columns" }, { id: "order", t: "order_from()", s: "count from a side" },
-      { id: "verify", t: "verify_property()", s: "SigLIP 2" }, { id: "depth", t: "compute_depth()", s: "Depth Anything V2" }]),
-    pivot: [492, 120], laneLabels: { T: ["route T", 468, 72], P: ["route P", 462, 178] },
-    edges: { a: "M114 120 L144 120", b: "M286 120 L316 120", c: "M458 120 L492 120", T1: "M492 120 C528 120 522 50 566 50", P1: "M492 120 C520 120 498 190 526 190",
-      P2: "M676 190 L706 190", T2: "M766 50 C830 50 812 120 872 120", P3: "M836 190 C862 190 846 120 872 120", z: "M1086 120 L1126 120" }
-  },
-  guard: {
-    nodes: [
-      { id: "in", x: 4, y: 92, w: 110, t: "Input", s: "picture, sentence" },
-      { id: "gen", x: 146, y: 92, w: 156, t: "Program writer", s: "DeepSeek-Coder-V2-Lite", cls: "p" },
-      { id: "whole", x: 602, y: 22, w: 166, t: "Whole-image rule", s: "compares four numbers", cls: "g" },
-      { id: "test", x: 602, y: 162, w: 166, t: "Property test", s: "asks about the answer", cls: "g" },
-      { id: "dec", x: 812, y: 92, w: 122, t: "Decision", s: "keep or fall back", cls: "g" },
-      { id: "keep", x: 996, y: 22, w: 124, t: "Program", s: "its box is kept", cls: "t" },
-      { id: "b0", x: 996, y: 162, w: 124, t: "Detector only", s: "SAM 3, full sentence" },
-      { id: "out", x: 1150, y: 92, w: 86, t: "Answer", s: "one box", cls: "t" }],
-    rack: RACK(336, [{ id: "find", t: "find()", s: "SAM 3" }, { id: "verify", t: "verify_property()", s: "SigLIP 2" }, { id: "match", t: "best_text_match()", s: "SigLIP 2" },
-      { id: "depth", t: "compute_depth()", s: "Depth Anything V2" }, { id: "py", t: "sort, compare", s: "plain Python" }]),
-    pivot: [964, 120], laneLabels: { T: ["keep", 948, 66], P: ["fall back", 926, 184] },
-    edges: { a: "M114 120 L146 120", b: "M302 120 L336 120", w: "M550 120 C580 120 572 50 602 50", t: "M550 120 C580 120 572 190 602 190", w2: "M768 50 C794 50 786 120 812 120",
-      t2: "M768 190 C794 190 786 120 812 120", c: "M934 120 L964 120", T1: "M964 120 C986 120 974 50 996 50", P1: "M964 120 C986 120 974 190 996 190",
-      T2: "M1120 50 C1142 50 1130 120 1150 120", P2: "M1120 190 C1142 190 1130 120 1150 120" }
-  }
-};
+const CODER = { ds: "DeepSeek-Coder-V2-Lite", q7: "Qwen2.5-Coder-7B" };
+const TAU = .4;
 
 /* ------------------------------------------------------------------ small builders */
 const at = (t, el) => { el.dataset.at = t; return el; };
@@ -103,62 +70,90 @@ const verdict = (ok, yes, no, t) => at(t, E.h("p", { class: `vd ${ok ? "ok" : "n
 const tested = (rows, from, to) => E.h("table", { class: "chk" }, E.h("tbody", {}, ...rows.map((r, i) =>
   at(from + (to - from) * i / Math.max(1, rows.length), E.h("tr", { class: r.ok ? "ok" : "no" }, E.h("td", {}, r.ok ? "✓" : "✕"), E.h("td", {}, r.k), E.h("td", {}, r.v))))));
 
-/* ------------------------------------------------------------------ steps: architecture A */
+const lane = (cls, big, small, t) => at(t, E.h("p", { class: `lane ${cls}` }, E.h("b", {}, big), small));
+const mono = t => E.h("p", { class: "line" }, t);
+/** Functions of the frozen perception API that a program text calls, by the names in the figure. */
+function calls(src, sys) {
+  const s = String(src || ""), on = [];
+  if (/\.find\(/.test(s)) on.push("find");
+  if (sys === "router") { if (/group_lines\(/.test(s)) on.push("group_lines"); if (/order_from\(/.test(s)) on.push("order_from"); return on; }
+  if (/exists\(/.test(s)) on.push("exists");
+  if (/best_text_match\(/.test(s)) on.push("best_text_match");
+  if (/verify_property\(/.test(s)) on.push("verify_property");
+  if (/compute_depth\(|depth_order\(|is_behind\(|is_in_front_of\(|is_between_3d\(|distance_3d\(/.test(s)) on.push("compute_depth");
+  return on;
+}
+const MODEL = { find: "SAM 3", exists: "SAM 3", best_text_match: "SigLIP 2", verify_property: "SigLIP 2", compute_depth: "Depth Anything V2" };
+const callList = on => E.h("p", { class: "fnl" }, ...(on.length ? on : ["none"]).map(f => E.h("span", {}, E.h("code", {}, on.length ? `${f}()` : "no call"), MODEL[f] ? E.h("small", {}, MODEL[f]) : null)));
+function ladder(P, level, film) {          // the eight levels of the prompt specification
+  const { h } = E, say = h("p", { class: "small" }), row = h("div", { class: "lvls", role: "group", "aria-label": "The eight levels of the prompt specification" });
+  const show = l => { say.replaceChildren(h("b", {}, `${l.id} adds. `), l.adds); [...row.children].forEach(b => b.classList.toggle("sel", b.dataset.l === l.id)); };
+  row.append(...P.levels.map((l, i) => at(.16 + .035 * i, h(film ? "span" : "button", { type: film ? null : "button", "data-l": l.id, class: l.id === level ? "cur" : "", title: film ? null : l.adds, onclick: film ? null : () => show(l) }, l.id))));
+  show(P.levels.find(l => l.id === level));
+  return [row, at(.46, say)];
+}
+
+/* ------------------------------------------------------------------ steps: the decidable router, seven blocks */
 function routerSteps(cs) {
-  const { h, f2 } = E, { row, line, expression, W, H, custom } = cs;
-  const r = C.route(expression, line), t = r.template, det = cs.det;
+  const { h, f2 } = E, { row, line, expression, W, H, custom, film } = cs;
+  const r = C.route(expression, line), t = r.template, det = cs.det, tau = cs.tau || TAU;
   const found = det && t && det.t === t.noun ? det.b : null, boxCap = found ? found.length : 0;
   const S = [], push = s => S.push(s);
-  const qp = () => h("p", { class: "qbig" }, "“", ...marked(expression, t && t.noun), "”");
-  push({ id: "in", node: "in", edges: [], dur: 3.2, kind: "given", title: "Input", val: "ready",
-    plain: "The system gets a picture and a sentence that points to something in it. It must put a box around exactly that thing.",
-    tech: "One image and one referring expression of at most 200 characters. The answer is a set of boxes: one for a counting question, several for “every bus”.",
-    in: () => [box("Sentence", qp())], out: () => [box("Sent on", at(.35, h("p", {}, "The sentence goes to the normaliser.")), at(.6, h("p", {}, `The picture (${W} × ${H} pixels) waits in the sandbox until a program asks about it.`)))], layer: () => [] });
-  if (custom) push({ id: "norm", node: "norm", edges: ["a"], dur: 3.4, kind: "given", title: "Normaliser, skipped", val: "you wrote it", skipped: true,
+  const mk = () => marked(expression, t && t.noun), qp = () => h("p", { class: "qbig" }, "“", ...mk(), "”"), lp = big => h("p", { class: `line ${big ? "big" : ""}` }, ...marked(line, t && t.noun));
+  push({ id: "in", node: "in", n: 1, edges: [], dur: 3.4, kind: "given", title: "Query input", short: "Input", val: "q, I", guess: !custom && row.gt.length === 1,
+    plain: "The system gets a sentence q that points to something, and a picture I. It must put a box around exactly that thing.",
+    tech: "One image and one referring expression of at most 200 characters. The answer is a set of boxes: one for a counting question, several for “every bus”, none when nothing matches.",
+    in: () => [box("Sentence q", qp())], out: () => [box("Sent on", at(.3, h("p", {}, h("b", {}, "q"), " goes to the normaliser, and again to block 4 for the comparison.")), at(.55, h("p", {}, h("b", {}, "I"), ` (${W} × ${H} pixels) waits for the perception API.`)))], layer: () => [] });
+  if (custom) push({ id: "norm", node: "norm", n: 2, edges: ["q"], dur: 3.4, kind: "given", title: "Normaliser, skipped", short: "Normaliser", val: "yours", skipped: true,
     plain: "You wrote the fixed-form line yourself with the menus, so the language model is not needed here.",
     tech: "Normally Qwen2.5-Coder-7B writes this line. A language model cannot run in this page, so your question enters after it. Every block from here on is computed for your question.",
-    in: () => [box("Your question", qp())], out: () => [box("Fixed-form line", at(.3, h("p", { class: "line big" }, ...marked(line, t && t.noun))))], layer: () => [] });
-  else push({ id: "norm", node: "norm", edges: ["a"], dur: 5.2, kind: "archived", title: "Normaliser", val: "1 line", ms: cs.ms && cs.ms.normaliser,
+    in: () => [box("Your question", qp())], out: () => [box("Fixed-form line ℓ", at(.3, lp(true)))], layer: () => [] });
+  else push({ id: "norm", node: "norm", n: 2, edges: ["q"], dur: 5.2, kind: "archived", title: "Normaliser", val: "1 line", ms: cs.ms && cs.ms.normaliser,
     plain: "A language model rewrites the sentence into one fixed pattern that a simple rule can read. It only rewords; it never sees the picture.",
-    tech: "Qwen2.5-Coder-7B-Instruct, greedy decoding, at most 48 new tokens, prompt prompts/e27_normalise.prompt (frozen in E27). The line below is its archived output for this sentence.",
-    in: () => [box("Sentence", qp())],
-    out: () => [box("Fixed-form line", stream(h("p", { class: "line big" }, ...marked(line, t && t.noun)), .25, .62)),
+    tech: "Qwen2.5-Coder-7B-Instruct, greedy decoding, at most 48 new tokens, prompt prompts/e27_normalise.prompt (frozen in E27). The line is its archived output for this sentence.",
+    in: () => [box("Sentence q", qp())],
+    out: () => [box("Fixed-form line ℓ", stream(lp(true), .25, .62)),
       at(.72, h("p", { class: "legend-mk" }, h("span", { class: "mk-side" }, "side"), h("span", { class: "mk-num" }, "number"), h("span", { class: "mk-unit" }, "row or column"), h("span", { class: "mk-noun" }, "object")))], layer: () => [] });
+  push({ id: "parse", node: "parse", n: 3, edges: ["l"], dur: 5, kind: "computed", title: "Rule parser", short: "Parser", val: t ? "t found" : "no t", bad: !t,
+    plain: t ? "A fixed rule, not a model, reads the line and takes out its parts: what to count, from which side, and how far. The result is the template t." : "A fixed rule, not a model, tries to read the line. It finds no counting pattern, so there is no template t.",
+    tech: "The parser of E17 (scripts/ordinal_template.py) with amendment 1 of E27: one or two clauses “from side {number} row or column”, in either order, then the object. It always ends, and it gives the same result every time.",
+    in: () => [box("Fixed-form line ℓ", lp())],
+    out: () => [verdict(!!t, "The rule can read it.", "The rule cannot read it.", .2),
+      t ? box("Template t", h("table", { class: "chk plain" }, h("tbody", {}, at(.34, h("tr", {}, h("td", {}, "object"), h("td", {}, h("span", { class: "mk-noun" }, t.noun)))),
+        ...t.clauses.map(([s, k, u], i) => at(.46 + .12 * i, h("tr", {}, h("td", {}, i || !u ? "count" : `${u}`), h("td", {}, h("span", { class: "mk-num" }, NTH(k)), " from the ", h("span", { class: "mk-side" }, s)))))))) : null], layer: () => [] });
   const cl = t ? C.preservation(expression, t) : [];
-  push({ id: "route", node: "route", edges: ["b"], dur: 7, kind: "computed", title: "Route check", val: `route ${r.route}`, lane: r.route, editable: !cs.film,
-    plain: r.route === "T" ? "Two tests with a plain yes or no. Can a rule read the line? Does the line say only what the sentence said? Both pass, so ordinary code can write the program."
-      : t ? "The line can be read, but it claims something the sentence never said. The check catches this and sends the question to the program writer instead."
-        : "The line is not a counting pattern, so there is nothing for the rule to fill in. The question goes to the program writer.",
-    tech: "Test 1 is the parser of E17 with the clause-order amendment of E27. Test 2 is the query-preservation check of E28: the side, the number and the unit of every clause must be stated in the original sentence.",
-    in: () => [box("Fixed-form line", h("p", { class: "line" }, ...marked(line, t && t.noun))), box("Original sentence", h("p", {}, "“", ...marked(expression, t && t.noun), "”"))],
-    out: () => [box("Test 1: can the rule read it?", verdict(!!t, "Yes. It names an object and where to count from.", "No. It holds no counting pattern.", .22)),
-      t ? box("Test 2: does it say only what the sentence said?", tested(cl.flatMap(c => [
-        { ok: c.sideOk, k: `“${c.side}”`, v: inS(cs, c.sideOk) },
-        { ok: c.kOk, k: `“${NTH(c.k)}”`, v: inS(cs, c.kOk) },
-        ...(c.unit ? [{ ok: c.unitOk, k: `“${c.unit}”`, v: inS(cs, c.unitOk) }] : [])]), .36, .7)) : null,
-      at(.8, h("p", { class: `lane ${r.route}` }, h("b", {}, `Route ${r.route}`), r.route === "T" ? "ordinary code writes the program" : "a language model writes the program"))], layer: () => [] });
+  push({ id: "check", node: "check", n: 4, edges: ["t"], also: ["qc"], dur: 7, kind: "computed", title: "Decidable check", short: "Check", val: r.route === "T" ? "yes" : "no", bad: r.route === "P", editable: !film && !custom, off: r.route === "T" ? ["P"] : ["T"],
+    plain: r.route === "T" ? "Two conditions with a plain yes or no. Was the line parsed? Is every clause of it stated in the sentence? Both hold, so ordinary code may write the program."
+      : t ? "The line was parsed, but it claims something the sentence never said. The check catches this, and a language model writes the program instead."
+        : "Nothing was parsed, so there is nothing for a template to fill in. A language model writes the program.",
+    tech: "Condition 1 is the parser’s result. Condition 2 is query preservation (E28, amendment 1): the side, the number and the unit of every clause must be stated in q. No model is asked, so the route is the same every time.",
+    in: () => [box("Template t", t ? h("p", { class: "line" }, ...marked(line, t.noun)) : h("p", {}, "none")), box("Sentence q, again", h("p", {}, "“", ...mk(), "”"))],
+    out: () => [box("1. Parsed?", verdict(!!t, "Yes.", "No.", .18)),
+      t ? box("2. Is every clause of t in q?", tested(cl.flatMap(c => [
+        { ok: c.sideOk, k: `“${c.side}”`, v: inS(cs, c.sideOk) }, { ok: c.kOk, k: `“${NTH(c.k)}”`, v: inS(cs, c.kOk) },
+        ...(c.unit ? [{ ok: c.unitOk, k: `“${c.unit}”`, v: inS(cs, c.unitOk) }] : [])]), .34, .7)) : null,
+      lane(r.route, r.route === "T" ? "Yes: route T" : "No: route P", r.route === "T" ? "code writes the program" : "a language model writes the program", .8)], layer: () => [] });
 
   if (r.route === "T") {
     const src = C.templateProgram(t), run = found ? C.runTemplate(t, found) : null;
-    push({ id: "tmpl", node: "tmpl", edges: ["c", "T1"], dur: 5, kind: "computed", title: "Template program", val: `${src.trim().split("\n").length} lines`,
-      plain: "Ordinary code fills in a short program from the parts of the line. The same line always gives the same program, and no language model is involved.",
-      tech: "template_program() of scripts/e28_route.py, written here by its browser port. It uses three calls only: find, group_lines and order_from.",
-      in: () => [box("Parts read from the line", h("table", { class: "chk plain" }, h("tbody", {}, h("tr", {}, h("td", {}, "object"), h("td", {}, h("span", { class: "mk-noun" }, t.noun))),
+    push({ id: "T", node: "T", n: 5, edges: ["yes"], dur: 5, kind: "computed", title: "Route T: template program", short: "Route T", val: `${src.trim().split("\n").length} lines`,
+      plain: "Ordinary code fills in a short program from the parts of t. The same template always gives the same program, and no language model is involved.",
+      tech: "template_program() of scripts/e28_route.py, written here by its browser port. It uses three calls of the perception API: find, group_lines and order_from.",
+      in: () => [box("Template t", h("table", { class: "chk plain" }, h("tbody", {}, h("tr", {}, h("td", {}, "object"), h("td", {}, h("span", { class: "mk-noun" }, t.noun))),
         ...t.clauses.map(([s, k, u], i) => h("tr", {}, h("td", {}, i || !u ? "count" : `${u}`), h("td", {}, h("span", { class: "mk-num" }, NTH(k)), " from the ", h("span", { class: "mk-side" }, s)))))))],
-      out: () => [box("Program", code(src, "lines", .22, .78))], layer: () => [] });
-    push({ id: "find", node: "find", edges: ["T2"], dur: 5.4, kind: "archived", title: "find(): look for the object", val: found ? plural(boxCap, "box") : "not stored", ms: cs.ms && cs.ms.execution,
+      out: () => [box(["Program z", h("sub", {}, "T")], code(src, "lines", .22, .78))], layer: () => [] });
+    push({ id: "find", node: "api", fn: ["find"], edges: ["zT"], also: ["I"], dur: 5.4, kind: "archived", title: "find(): look for the object", short: "find()", val: found ? plural(boxCap, "box") : "not stored", ms: cs.ms && cs.ms.execution, threshold: !film && !custom && !!(cs.full && cs.full.s.length),
       plain: `The program asks the detector for every “${t.noun}” in the picture. It draws a box around each one it is confident about.`,
       tech: "SAM 3 (facebook/sam3) with the noun as its text prompt. Boxes with a score of at least 0.40 are kept, a threshold chosen on the OpenRef dev split. These are the archived boxes of the test run.",
-      in: () => [box("Call", h("p", { class: "line" }, `find("${t.noun}")`), h("p", { class: "small muted" }, "on the whole picture"))],
-      out: () => [box("Result", found ? at(.7, h("p", { class: "bignum" }, h("b", {}, boxCap), boxCap === 1 ? "box" : "boxes")) : h("p", {}, "The detections for this word were not stored."),
-        found && det.s.length ? at(.78, h("p", { class: "small muted" }, `Confidence between ${f2(Math.min(...det.s))} and ${f2(Math.max(...det.s))}.`)) : null)],
+      in: () => [box("Call", mono(`find("${t.noun}")`), h("p", { class: "small muted" }, tau === TAU ? "on the whole picture I" : `on the whole picture I, with your threshold ${f2(tau)}`))],
+      out: () => [box("Result", found ? at(.7, h("p", { class: "bignum" }, h("b", {}, boxCap), boxCap === 1 ? "box" : "boxes")) : h("p", {}, "The detections for this word were not stored.")),
+        found && det.s.length ? at(.78, h("p", { class: "small muted" }, `Confidence between ${f2(Math.min(...det.s))} and ${f2(Math.max(...det.s))}.`)) : null],
       scan: true, layer: () => (found || []).map(b => at(.2 + .42 * ((b[1] + b[3]) / 2) / H, rectOf(b, "bx cand"))) });
     if (run && run.lines) {
-      const s1 = run.side1, u = horizontal(s1) ? "column" : "row", m = run.lines.length, ok = m >= run.lineIndex;
-      const inLine = b => run.line && run.line.includes(b), merged = found.length - run.kept.length;
-      push({ id: "group", node: "group", edges: [], dur: 6.4, kind: "computed", title: `group_lines(): find the ${u}s`, val: plural(m, u),
+      const s1 = run.side1, u = horizontal(s1) ? "column" : "row", m = run.lines.length, ok = m >= run.lineIndex, merged = found.length - run.kept.length;
+      push({ id: "group", node: "api", fn: ["group_lines"], edges: [], dur: 6.4, kind: "computed", title: `group_lines(): find the ${u}s`, short: "group_lines()", val: plural(m, u),
         plain: `The boxes are sorted into ${u}s by their position, and the ${u}s are numbered from the ${s1}. A new ${u} starts wherever there is a clear gap.`,
-        tech: `A new ${u} starts where the distance between neighbouring centres is more than 0.3 of the median box ${horizontal(s1) ? "width" : "height"}. Boxes that overlap by more than 0.5 IoU count as one object. Both settings were chosen on the dev split.`,
+        tech: `A new ${u} starts where the distance between neighbouring centres is more than 0.3 of the median box ${horizontal(s1) ? "width" : "height"}. Boxes that overlap by 0.5 IoU or more count as one object. Both settings were chosen on the dev split.`,
         in: () => [box("Boxes", h("p", {}, `${plural(found.length, "box")} from find()`, merged ? `, ${merged} merged as duplicate${merged > 1 ? "s" : ""}` : ""))],
         out: () => [box(`Centres along the picture, ${horizontal(s1) ? "left to right" : "top to bottom"}`, strip(run, W, H, s1)),
           at(.8, h("p", {}, ok ? [h("b", {}, plural(m, u)), `. The ${NTH(run.lineIndex)} from the ${s1} holds ${plural(run.line.length, t.noun)}.`] : [h("b", {}, plural(m, u)), `, so there is no ${NTH(run.lineIndex)}. The program returns nothing.`]))],
@@ -166,13 +161,12 @@ function routerSteps(cs) {
           const a = .16 + .46 * i / m, x0 = Math.min(...ln.map(b => b[0])), x1 = Math.max(...ln.map(b => b[2])), y0 = Math.min(...ln.map(b => b[1])), y1 = Math.max(...ln.map(b => b[3]));
           const on = ok && i === run.lineIndex - 1, g = h("g", { class: on ? "gl on" : "gl", "data-dim": on ? null : .72 });
           ln.forEach(b => g.append(rectOf(b, `bx ${i % 2 ? "l1" : "l0"}`)));
-          const tag = horizontal(s1) ? label((x0 + x1) / 2, Math.max(0, y0), "num up", i + 1, "middle") : label(Math.max(0, x0), (y0 + y1) / 2, "num side", i + 1, "end");
-          g.append(tag); return [at(a, g)];
+          g.append(horizontal(s1) ? label((x0 + x1) / 2, Math.max(0, y0), "num up", i + 1, "middle") : label(Math.max(0, x0), (y0 + y1) / 2, "num side", i + 1, "end")); return [at(a, g)];
         }) });
     }
     if (run && run.seq) {
       const u = run.side1 ? (horizontal(run.side1) ? "column" : "row") : "picture", k = run.k, ok = !!run.answer;
-      push({ id: "order", node: "order", edges: [], dur: 5.6, kind: "computed", title: "order_from(): count", val: ok ? `the ${NTH(k)}` : "nothing",
+      push({ id: "order", node: "api", fn: ["order_from"], edges: [], dur: 5.6, kind: "computed", title: "order_from(): count", short: "order_from()", val: ok ? `the ${NTH(k)}` : "nothing",
         plain: `Inside that ${u} the boxes are counted from the ${run.side2}. ${ok ? `Number ${k} is the one the sentence asks for.` : `There are only ${run.seq.length}, so there is no number ${k}.`}`,
         tech: "order_from() sorts by box centre from the named side; the program then takes one element of that list, or returns None when the list is too short. It never guesses.",
         in: () => [box("Boxes", h("p", {}, `${plural((run.line || found).length, "box")} ${run.line ? `in the chosen ${u}` : "in the picture"}`)), box("Count from", h("p", {}, "the ", h("span", { class: "mk-side" }, run.side2)))],
@@ -183,28 +177,24 @@ function routerSteps(cs) {
           return a > .74 ? [at(.74, g)] : hit ? [at(a, g), at(.78, rectOf(b, "bx ans"))] : [at(a, g)];
         }) });
     }
-    const answer = found ? (run.answer ? [run.answer] : []) : custom ? [] : row.router_boxes;
-    push(answerStep(cs, answer, "T2", run && run.why));
+    const answer = found ? (run.answer ? [run.answer] : []) : custom || cs.edited ? [] : row.router_boxes;
+    push(answerStep(cs, answer, "T", run && run.why));
   } else {
     const src = cs.programP, sgg = cs.guardP || {}, args = [...String(src || "").matchAll(/\.find\(\s*(['"])(.*?)\1/g)].map(m => m[2]);
-    const hit = args.filter(a => det && det.t === a), ans = cs.boxesP || [];
-    push({ id: "gen", node: "gen", edges: ["c", "P1"], dur: 6.2, kind: "archived", title: "Program writer", val: `${String(src || "").trim().split("\n").length} lines`, ms: cs.ms && cs.ms.program,
-      plain: "A language model writes a short Python program for this sentence. It may only use the tools it was shown, such as find().",
-      tech: "Qwen2.5-Coder-7B-Instruct with prompt C5-G (prompts/api_depth_desc_c5g.prompt), greedy, at most 320 new tokens. The program below is its archived output.",
-      in: () => [box("Sentence", h("p", {}, `“${expression}”`)), box("Instructions", h("p", {}, "The list of tools, the rules for using them, and worked examples."))],
-      out: () => [box("Program", code(src, "stream", .22, .88))], layer: () => [] });
-    push({ id: "g12", node: "g12", edges: ["P2"], dur: 5, kind: "archived", title: "Text checks (G1, G2)", wide: true, val: (sgg.G1 && sgg.G1.fires) || (sgg.G2 && sgg.G2.fires) ? "flagged" : "passed",
-      plain: "Two checks read the program as text. Does it return a region of the picture? Do the words of the sentence reach the detector? On this benchmark the result is recorded; it does not change the answer.",
-      tech: "G1, output contract: the program parses and returns a patch or a list. G2, query preservation: every content word of the sentence appears in some find() call. Written down on 2 November, before any check was measured.",
-      in: () => [box("Program", code(src, "still"))],
-      out: () => [box("G1: returns a region?", verdict(!(sgg.G1 && sgg.G1.fires), "Yes.", `No: ${sgg.G1 && sgg.G1.reason}.`, .3)), box("G2: keeps the words of the sentence?", verdict(!(sgg.G2 && sgg.G2.fires), "Yes, every content word is searched for.", `No, ${sgg.G2 && sgg.G2.reason}.`, .6))], layer: () => [] });
-    push({ id: "find", node: "find", edges: ["P3"], also: toolRows(src, "router"), dur: 6, kind: "archived", title: "Sandbox: run the program", wide: true, val: plural(ans.length, "box"), ms: cs.ms && cs.ms.execution,
+    const hit = args.filter(a => det && det.t === a), ans = cs.boxesP || [], other = calls(src, "guard").filter(f => f !== "find");
+    push({ id: "P", node: "P", n: 6, edges: ["no"], also: ["qp"], dur: 6.4, kind: "archived", title: "Route P: generated program", short: "Route P", val: `${String(src || "").trim().split("\n").length} lines`, ms: cs.ms && cs.ms.program,
+      plain: "A language model writes a short Python program for the original sentence q. It may only use the tools it was shown, such as find().",
+      tech: `Qwen2.5-Coder-7B-Instruct with prompt C5-G (prompts/api_depth_desc_c5g.prompt), greedy, at most 320 new tokens; its archived output. The static checks are recorded here and do not change the answer: G1 ${sgg.G1 && sgg.G1.fires ? `fires (${sgg.G1.reason})` : "passes"}, G2 ${sgg.G2 && sgg.G2.fires ? `fires (${sgg.G2.reason})` : "passes"}.`,
+      in: () => [box("Sentence q", h("p", {}, `“${expression}”`)), box("Prompt C5-G", h("p", {}, "The list of tools, the rules for using them, and worked examples."))],
+      out: () => [box(["Program z", h("sub", {}, "P")], code(src, "stream", .22, .88))], layer: () => [] });
+    push({ id: "run", node: "api", fn: calls(src, "router"), edges: ["zP"], also: ["I"], dur: 6, kind: "archived", title: "Run the program", short: "Run", wide: true, val: plural(ans.length, "box"), ms: cs.ms && cs.ms.execution,
       plain: "The program runs in a closed box: no files, no internet, a time limit. Each find() call goes to the detector and comes back with boxes.",
-      tech: "Restricted namespace with the API functions only; SAM 3 answers find() at threshold 0.40. The returned boxes below are the archived result of the run.",
-      in: () => [box("Program", code(src, "still"))],
-      out: () => [box("Calls", ...(args.length ? args : ["none"]).map((a, i) => at(.25 + .1 * i, h("p", { class: "line" }, args.length ? `find("${a}")` : "no find() call", hit.includes(a) ? h("span", { class: "ret" }, ` ${plural(det.b.length, "box")}`) : null)))),
+      tech: "Restricted namespace with the API functions only; SAM 3 answers find() at threshold 0.40. The returned boxes are the archived result of the run.",
+      in: () => [box(["Program z", h("sub", {}, "P")], code(src, "still"))],
+      out: () => [box("Calls", ...(args.length ? args : ["none"]).map((a, i) => at(.25 + .1 * i, h("p", { class: "line" }, args.length ? `find("${a}")` : "no find() call", hit.includes(a) ? h("span", { class: "ret" }, ` ${plural(det.b.length, "box")}`) : null))),
+          other.length ? at(.5, h("p", { class: "small muted" }, `It also calls ${other.map(f => `${f}()`).join(" and ")}.`)) : null),
         at(.75, box("Returned", h("p", { class: "bignum" }, h("b", {}, ans.length), ans.length === 1 ? "box" : "boxes")))],
-      scan: true, layer: () => (ans.length ? ans : []).map(b => at(.2 + .42 * ((b[1] + b[3]) / 2) / H, rectOf(b, "bx cand"))) });
+      scan: true, layer: () => ans.map(b => at(.2 + .42 * ((b[1] + b[3]) / 2) / H, rectOf(b, "bx cand"))) });
     push(answerStep(cs, ans, "P", cs.errorP));
   }
   return S;
@@ -220,155 +210,147 @@ function strip(run, W, H, side) {           // the one-dimensional picture that 
   });
   return svg;
 }
-function toolRows(src, sys) {
-  const s = String(src || ""), on = [];
-  if (/\.find\(/.test(s)) on.push("find");
-  if (/verify_property|exists\(/.test(s)) on.push("verify");
-  if (/best_text_match/.test(s)) on.push("match");
-  if (/depth|is_behind|in_front|between_3d|distance_3d/.test(s)) on.push("depth");
-  if (/group_lines/.test(s)) on.push("group");
-  if (/order_from/.test(s)) on.push("order");
-  if (sys === "guard" && /sort|max\(|min\(|\bfor\b/.test(s)) on.push("py");
-  return on;
-}
 function scoreRows(rows, from) {
   const { h, f2 } = E;
   return h("table", { class: "score" }, h("tbody", {}, ...rows.map((r, i) => at(from + .08 * i, h("tr", { class: r.main ? "main" : "" }, h("td", {}, h("i", { class: `sw ${r.sw}` }), r.name), h("td", { class: "n" }, f2(r.v)), h("td", {}, h("span", { class: `tag ${r.ok ? "ok" : r.part ? "warn" : "vlm"}` }, r.ok ? "right" : r.part ? "partly" : "wrong")))))));
 }
-function answerStep(cs, boxes, lane, why) {
-  const { h } = E, { row, custom } = cs, gt = custom ? [] : row.gt, edges = ["z"];
+const youRow = (cs, gt) => cs.guess ? [{ sw: "you", name: "You", v: C.iou(cs.guess, gt), ok: C.iou(cs.guess, gt) >= .5 }] : [];
+function answerStep(cs, boxes, route, why) {
+  const { h } = E, { row, custom } = cs, gt = custom ? [] : row.gt, whatIf = cs.edited, s = custom ? null : whatIf ? C.f1(boxes, gt) : row.f1_router;
   const iou1 = boxes.length === 1 && gt.length === 1 ? C.iou(boxes[0], gt[0]) : null;
-  const layer = () => [...(custom ? [] : gt.map(b => at(.45, h("g", {}, rectOf(b, "bx gth"), rectOf(b, "bx gt"))))), ...(custom ? [] : (row.s1_boxes || []).map(b => at(cs.film ? .5 : .72, rectOf(b, "bx vl")))), ...boxes.map(b => at(.14, rectOf(b, "bx ans")))];
-  return { id: "out", node: "out", edges, dur: 7, kind: "result", title: "Answer", val: boxes.length ? plural(boxes.length, "box") : "empty",
-    plain: boxes.length ? (custom || row.f1_router === 1 ? `The ${boxes.length > 1 ? "boxes are" : "box is"} returned together with the program that found ${boxes.length > 1 ? "them" : "it"}, so anyone can see why.` : `The benchmark’s own answer (dashed) is ${row.f1_router > 0 ? "only partly the same" : "a different one, so this counts as wrong"}. Every step is on record, so the mistake can be traced.`) : `The answer is empty: ${why || "the program found nothing"}. It returns nothing rather than a guess.`,
-    tech: "The full record holds the line, the route, the program, every call, the boxes and the time of each stage. The result check G4 (no box, or a box covering the whole picture) is recorded here as well.",
+  const layer = () => [...gt.map(b => at(.45, h("g", {}, rectOf(b, "bx gth"), rectOf(b, "bx gt")))), ...(custom ? [] : (row.s1_boxes || []).map(b => at(cs.film ? .5 : .72, rectOf(b, "bx vl")))), ...boxes.map(b => at(.14, rectOf(b, "bx ans"))), ...(cs.guess && gt.length === 1 ? [at(.6, rectOf(cs.guess, "bx you"))] : [])];
+  return { id: "out", node: "out", n: 7, edges: ["B"], dur: 7, kind: "result", title: "Final answer", short: "Answer", val: boxes.length ? plural(boxes.length, "box") : "empty", bad: s !== null && s < 1,
+    plain: boxes.length ? (custom || s === 1 ? `The set B̂ holds ${plural(boxes.length, "box")}. It is returned together with the program that found ${boxes.length > 1 ? "them" : "it"}, so anyone can see why.` : `The benchmark’s own answer (dashed) is ${s > 0 ? "only partly the same" : "a different one, so this counts as wrong"}. Every step is on record, so the mistake can be traced.`) : `The set B̂ is empty: ${why || "the program found nothing"}. The router returns nothing rather than a guess.`,
+    tech: "The answer is a set of boxes and may be empty. It is scored with F1 at IoU 0.5 and with exact-set accuracy. The record holds the line, the template, the route, the program, every call and the time of each stage.",
     in: () => [box("From the program", h("p", {}, boxes.length ? plural(boxes.length, "box") : "no box"))],
     out: () => custom
       ? [box("Your answer", at(.3, h("p", {}, boxes.length ? "The solid box in the picture. Everything after the detector was computed just now in your browser." : `Nothing: ${why || "the program found nothing"}.`)), at(.5, h("p", { class: "small muted" }, "There is no benchmark answer for a question of your own, so no score is shown. You are the judge.")))]
       : [box("Compared with the benchmark’s own answer (dashed)", iou1 !== null ? at(.5, h("p", { class: "small" }, `The two boxes overlap by ${E.f2(iou1)} (1 is perfect; 0.5 or more counts as right).`)) : null,
-        scoreRows([{ sw: "ans", name: `Spec-Guard router, route ${row.route}`, v: row.f1_router, ok: row.f1_router === 1, part: row.f1_router > 0, main: true }, { sw: "none", name: "Generated program alone", v: row.f1_c5g, ok: row.f1_c5g === 1, part: row.f1_c5g > 0 },
-          { sw: "vl", name: "Qwen3-VL-8B, asked directly", v: row.f1_s1, ok: row.f1_s1 === 1, part: row.f1_s1 > 0 }], cs.film ? .44 : .58), at(.86, h("p", { class: "small muted" }, "Score: F1 at IoU 0.5 for this one sentence, archived.")))], layer };
+        scoreRows([{ sw: "ans", name: whatIf ? `Your variant, route ${route}` : `Decidable router, route ${row.route}`, v: s, ok: s === 1, part: s > 0, main: true }, ...youRow(cs, gt[0]).map(r => ({ ...r, v: r.ok ? 1 : 0 })), { sw: "none", name: "Generated program alone", v: row.f1_c5g, ok: row.f1_c5g === 1, part: row.f1_c5g > 0 },
+          { sw: "vl", name: "Qwen3-VL-8B, asked directly", v: row.f1_s1, ok: row.f1_s1 === 1, part: row.f1_s1 > 0 }], cs.film ? .44 : .58), at(.86, h("p", { class: "small muted" }, whatIf ? "F1 at IoU 0.5 for this one sentence. Your variant is computed here and is not a reported result." : "F1 at IoU 0.5 for this one sentence, archived.")))], layer };
 }
 
-/* ------------------------------------------------------------------ steps: architecture B */
+/* ------------------------------------------------------------------ steps: Spec-Guard, nine blocks */
 function guardSteps(cs) {
-  const { h, f2 } = E, { row, expression, W, H, program, test, sg, finds, testFinds, vlm } = cs, S = [], push = s => S.push(s);
-  const pb = sg.program_box, none = !pb, whole = C.wholeImage(pb, W, H), d = C.decide({ whole, outcome: sg.test_outcome }), b0 = sg.b0_box;
-  const returned = b => b ? [at(.62, rectOf(b, whole ? "bx ret all" : "bx ret"))] : [];
-  push({ id: "in", node: "in", edges: [], dur: 3.4, kind: "given", title: "Input", val: "ready",
-    plain: "The system gets a picture and a sentence that points to one object. It must return one box.", tech: "RefCOCO, RefCOCO+ and RefCOCOg expressions: one referent per sentence, scored as right when the box overlaps the annotated one by IoU 0.5 or more.",
-    in: () => [box("Sentence", h("p", { class: "qbig" }, `“${expression}”`))], out: () => [box("Sent on", at(.35, h("p", {}, "The sentence goes to the program writer.")), at(.6, h("p", {}, `The picture (${W} × ${H} pixels) waits in the sandbox.`)))], layer: () => [] });
-  push({ id: "gen", node: "gen", edges: ["a"], dur: 6.6, kind: "archived", title: "Program writer", val: `${program.trim().split("\n").length} lines`, ms: cs.ms && cs.ms.program,
-    plain: "A language model writes a short Python program for the sentence. It never sees the picture, so it can misread the question or plan the wrong steps.",
-    tech: "DeepSeek-Coder-V2-Lite-Instruct with prompt C5, the full specification (prompts/api_depth_desc.prompt), greedy, at most 320 new tokens. This is the registered Spec-Guard cell of E24.",
-    in: () => [box("Sentence", h("p", {}, `“${expression}”`)), box("Instructions", h("p", {}, "The tools, what the program must return, and worked examples."))], out: () => [box("Program", code(program, "stream", .18, cs.film ? .5 : .88, cs.hl))], layer: () => [] });
-  const rows = toolRows(program, "guard");
-  push({ id: "find", node: "find", also: rows, edges: ["b"], dur: 7, kind: "archived", title: "Sandbox: run the program", wide: true, val: none ? "no box" : whole ? "whole picture" : "1 box", ms: cs.ms && cs.ms.execution,
-    plain: none ? "The program runs in a closed box. This one ended without returning a region of the picture." : "The program runs in a closed box: no files, no internet, a time limit. It ends by returning one region, its candidate answer. Nothing has checked it yet.",
-    tech: "Restricted namespace; SAM 3 at threshold 0.30, SigLIP 2 and Depth Anything V2 answer the calls. An error or a wrong return type is recorded, never hidden.",
-    in: () => [box("Program", code(program, "still"))],
-    out: () => [finds ? box("Calls", ...finds.map((f, i) => at(.2 + .1 * i, h("p", { class: "line" }, `find("${f.arg}")`, h("span", { class: "ret" }, ` ${plural(f.n, "box")}`)))),
-        cs.depth && cs.depth.length > 1 ? at(.46, h("p", { class: "line" }, "compute_depth()", h("span", { class: "ret" }, ` ${cs.depth.map(v => v.toFixed(5)).join(" and ")}`))) : null)
-      : box("Calls", h("p", { class: "small muted" }, "This row’s archive holds the returned region, not the boxes of each call.")),
-      at(.64, box("Returned", h("p", {}, none ? [h("b", {}, "No region. "), cs.error || ""] : whole ? h("b", {}, "The whole picture") : h("b", {}, "One region (dotted)"))))],
-    scan: !!finds, layer: () => [...(finds || []).flatMap((f, k) => f.boxes.map(b => at(.2 + .12 * k, h("g", {}, rectOf(b, k ? "bx cand2" : "bx cand"), label(b[0], b[1], "nm", f.arg, "start"))))), ...returned(pb)] });
-  const diffs = pb ? [["left edge", pb[0]], ["top edge", pb[1]], ["right edge", W - pb[2]], ["bottom edge", H - pb[3]]] : [];
-  push({ id: "whole", node: "whole", edges: ["w"], dur: 5.6, kind: "computed", title: "Check 1: whole-image rule", val: whole ? "fires" : "passes", bad: whole,
-    plain: whole ? `The program handed back the entire picture. ${/if not [^\n]*return image_patch|else image_patch/.test(program) ? "Its code does that when a search finds nothing, so" : "That points at nothing, so"} it is not an answer.` : none ? "There is no region to measure. The next check deals with that." : "Did the program hand back the whole picture? Programs do that when they find nothing. This one did not.",
-    tech: "Check G4 of the specification: it fires when every edge of the returned box is within 1 pixel of the picture’s edge. Four subtractions, no model.",
-    in: () => [box("Returned box", h("p", { class: "line" }, pb ? pb.map(Math.round).join(", ") : "none")), box("Picture", h("p", { class: "line" }, `0, 0, ${W}, ${H}`))],
-    out: () => [pb ? box("Distance to the picture’s edge", h("table", { class: "chk plain" }, h("tbody", {}, ...diffs.map(([k, v], i) => at(.2 + .1 * i, h("tr", {}, h("td", {}, k), h("td", { class: "n" }, `${Math.abs(Math.round(v))} px`))))))) : null,
-      verdict(!whole, none ? "Nothing to measure." : "Passes: it is a real region.", "Fires: all four are within 1 pixel.", .72)], layer: () => pb ? [rectOf(pb, "bx ret")] : [] });
-  const o = sg.test_outcome, ok = !C.REJECT[o], asserts = (test || "").split("\n").filter(l => /^\s*assert/.test(l));
-  const firstFail = testFinds && testFinds.length && testFinds[0].n === 0 && o === "assert_fail";
-  push({ id: "test", node: "test", edges: ["t"], dur: 7.4, kind: "archived", title: "Check 2: property test", wide: true, val: ok ? "passes" : "fails", bad: !ok, ms: cs.ms && cs.ms["test execution"],
-    plain: "A second program asks simple questions about the returned region only. It was written from the sentence alone, before anyone saw the answer, so it cannot be bent to fit it.",
-    tech: "DeepSeek-Coder-V2-Lite writes the test from the expression (prompts/proptest_refcoco.prompt, greedy, 192 new tokens; the PropTest idea). It runs on the returned patch. Every outcome except “pass” rejects the answer.",
-    in: () => [box("Region", h("p", {}, none ? "none" : "only what is inside the dotted box")), box("Test for this sentence", code(test || "(no test)", "lines", .12, .4))],
-    out: () => [firstFail ? box("Run on the region", at(.5, h("p", { class: "line" }, `exists("${testFinds[0].arg}")`, h("span", { class: "ret" }, " 0 found")))) : asserts.length > 1 && !ok && o === "assert_fail" ? box("Run on the region", at(.5, h("p", { class: "small muted" }, `One of the ${asserts.length} questions was answered “no”.`))) : null,
-      verdict(ok, "Passes: every question is answered “yes”.", { assert_fail: "Fails: an answer is “no”.", test_error: "Fails: the test itself raised an error.", no_test: "Fails: there is no usable test.", program_fail: "Fails: the program returned no region." }[o] || "Fails.", .7)],
-    layer: () => pb ? [at(.08, h("path", { class: "shade", d: `M0 0H${W}V${H}H0ZM${pb[0]} ${pb[1]}V${pb[3]}H${pb[2]}V${pb[1]}Z`, "fill-rule": "evenodd" })), rectOf(pb, "bx ret")] : [] });
-  push({ id: "dec", node: "dec", edges: ["t2"], also2: ["w2"], dur: 4.8, kind: "computed", title: "Decision", val: d.fallback ? "fall back" : "keep", lane: d.fallback ? "P" : "T",
-    plain: d.fallback ? "One objection is enough. The program’s answer is dropped." : "No check objects, so the program’s answer stands.",
-    tech: "The rule of scripts/e24_analyze.py: fall back when the box is the whole image, or when the test outcome is program_fail, no_test, test_error or assert_fail. Computed here from the two verdicts.",
-    in: () => [box("Check 1", verdict(!whole, "passes", "fires", 0)), box("Check 2", verdict(ok, "passes", "fails", 0))],
-    out: () => [at(.4, h("p", { class: `lane ${d.fallback ? "P warn" : "T"}` }, h("b", {}, d.fallback ? "Fall back" : "Keep"), d.fallback ? "use the detector alone" : "use the program’s box")), d.fallback ? at(.6, h("p", { class: "small muted" }, `Because ${d.why.join(", and ")}.`)) : null], layer: () => pb ? [rectOf(pb, "bx ret")] : [] });
-  const ans = d.fallback ? b0 : pb;
-  if (d.fallback) push({ id: "b0", node: "b0", edges: ["c", "P1"], dur: 5, kind: "archived", title: "Detector only", val: b0 ? "1 box" : "no box", ms: cs.ms && cs.ms["detector only"],
-    plain: "The detector is given the whole sentence, with no program in between. Its single most confident box becomes the answer.", tech: "Corrected baseline B0 (E14, deviation D33): the top-scoring SAM 3 box for the full expression, taken without a threshold.",
-    in: () => [box("Call", h("p", { class: "line" }, `find("${expression}")`), h("p", { class: "small muted" }, "keep the best one"))],
-    out: () => [box("Best box", at(.5, h("p", {}, "Drawn in the picture.")), cs.candidates ? at(.65, h("p", { class: "small muted" }, `Confidence ${f2(cs.candidates[0].score)}; the next best had ${f2(cs.candidates[1].score)}.`)) : null)],
+  const { h, f2 } = E, { row, expression, W, H, program, test, sg, finds, testFinds, vlm, film, prompts, level } = cs, S = [], push = s => S.push(s);
+  const llm = CODER[cs.coder], L = prompts.levels.find(l => l.id === level), g1 = cs.fault ? C.BREAK[cs.fault].why : cs.g1;
+  const pb = g1 ? null : sg.program_box, none = !pb, whole = C.wholeImage(pb, W, H), o = sg.test_outcome, d = C.decide({ whole, outcome: o }), fall = !!g1 || d.fallback, b0 = sg.b0_box;
+  const last = `Query: ${expression}`, lines = program.trim().split("\n").length, bad = none || whole;
+  push({ id: "in", node: "in", n: 1, edges: [], dur: 3.4, kind: "given", title: "Query input", short: "Input", val: "q, I", guess: true,
+    plain: "The system gets a sentence q that points to one object, and a picture I. It must return one box.", tech: "RefCOCO, RefCOCO+ and RefCOCOg expressions: one object per sentence, scored as right when the box overlaps the annotated one by IoU 0.5 or more.",
+    in: () => [box("Sentence q", h("p", { class: "qbig" }, `“${expression}”`))], out: () => [box("Sent on", at(.3, h("p", {}, h("b", {}, "q"), " goes to the prompt.")), at(.55, h("p", {}, h("b", {}, "I"), ` (${W} × ${H} pixels) goes past the language model, straight to block 6.`)))], layer: () => [] });
+  push({ id: "spec", node: "spec", n: 2, edges: ["q"], dur: 6.2, kind: "given", title: "Prompt specification P", short: "Prompt", val: level, settings: !film && !!cs.cells,
+    plain: `The sentence is placed at the end of a fixed instruction text, the prompt specification P. ${level === "C1" ? "At its lowest level, C1, it lists the tools and nothing else." : "It lists the tools, says what a program must return, and says when to use which tool."}`,
+    tech: `${L.file}, ${L.lines} lines: ${L.tools.filter(x => x !== "__init__").length} functions, ${L.rules.length} rules and ${L.examples} worked examples. It is the same for every question; only the last line changes. The ladder has eight levels, C1 to C5, C5-L, C5-O and C5-G, and each one adds one thing.`,
+    in: () => [box("Sentence q", h("p", {}, `“${expression}”`))],
+    out: () => [box("Eight levels, one is used", ...ladder(prompts, level, film)), box("P ends with", at(.6, stream(mono(last), .62, .86)))], layer: () => [] });
+  push({ id: "llm", node: "llm", n: 3, edges: ["P"], dur: 6.6, kind: "archived", title: "Frozen code LLM", short: "Code LLM", val: "writes z", ms: cs.ms && cs.ms.program,
+    plain: "A language model for code reads P and writes a program, word by word. It never sees the picture, so it can misread the question or plan the wrong steps. It is frozen: nothing was trained for this work.",
+    tech: `${llm}-Instruct, greedy, at most 320 new tokens. From the sentence alone, DeepSeek-Coder-V2-Lite also writes the property test that block 7 uses.`,
+    in: () => [box("Prompt P", h("p", {}, `${L.lines} lines, level ${level}`), mono(last)), box("Picture I", h("p", { class: "vd no" }, h("b", { "aria-hidden": "true" }, "✕"), "never shown to it"))], out: () => [box("Program z, as it is written", code(cs.original || program, "stream", .18, film ? .62 : .88))], layer: () => [] });
+  const on = calls(program, "guard");
+  push({ id: "prog", node: "prog", n: 4, edges: ["z1"], dur: 5, kind: "archived", title: "Program z", short: "Program", val: `${lines} lines`,
+    plain: cs.fault ? "This is the program with your change in it. Everything after this block follows from that change." : "This is the program: ordinary Python that anyone can read. The marked lines call the perception API. If the answer is wrong, the reason is somewhere in this text.",
+    tech: "The text is archived for every test question, so every answer on this site can be traced to the program that gave it. Nothing has run yet.",
+    in: () => [box("From the language model", h("p", {}, `${lines} lines of text`))], out: () => [box("Program z", callCode(program, cs.hl)), at(.6, box("It asks for", callList(on)))], layer: () => [] });
+  const why = ["does not parse", "no execute_command", "no return value"].indexOf(g1), stop = g1 ? (why === 0 ? 0 : why === 1 ? 1 : 2) : 3;
+  push({ id: "g1", node: "g1", n: 5, edges: ["z2"], dur: 5.6, kind: "rule", wide: true, title: "Static check G1", short: "G1", val: g1 ? "fails" : "passes", bad: !!g1, breakable: !film && !cs.g1, off: g1 ? ["run", "chk"] : [],
+    plain: g1 ? "The program is read as text before anything runs, and it breaks the contract. It will not run at all: the question goes straight to block 9." : "The program is read as text before anything runs. It keeps the contract: it can be read, it has the right name, and it can return a region. So it may run.",
+    tech: `G1, the output contract: g1_fires() in src/specguard/guard/checks.py works on the syntax tree and needs no model. Specified on 2 November, before any check was measured.${cs.error && g1 && !cs.fault ? ` The error in the archived run: ${cs.error}` : ""}`,
+    in: () => [box("Program z", code(program, "still"))],
+    out: () => [box("Contract", tested([["it is valid Python", "it does not parse"], ["it defines execute_command", "no execute_command"], ["it can return a region", "it can only return a word or a number"]].slice(0, stop + 1).map(([y, n], i) => ({ ok: i < stop, k: i < stop ? y : n, v: "" })), .2, .62)),
+      lane(g1 ? "P warn" : "T", g1 ? "G1 fails: to block 9" : "G1 passes: to block 6", g1 ? "the program is not run" : "the program may run", .72)], layer: () => [] });
+  if (!g1) {
+    push({ id: "run", node: "run", n: 6, fn: on, edges: ["z3"], also: ["img", "calls"], dur: 7, kind: "archived", title: "Restricted run", short: "Run", wide: true, val: none ? "no box" : whole ? "whole I" : "1 box", bad: none, ms: cs.ms && cs.ms.execution,
+      plain: none ? "The program runs on the picture in a closed box. This one ended without returning a region." : "The program runs on the picture in a closed box: no files, no internet, a time limit. It ends by returning one region b̂, its candidate answer. Nothing has checked it yet.",
+      tech: "Restricted namespace; the frozen perception API answers the calls: SAM 3 at threshold 0.30, SigLIP 2 and Depth Anything V2. An error or a wrong return type is recorded, never hidden.",
+      in: () => [box("Program z", code(program, "still"))],
+      out: () => [finds ? box("Calls and patches", ...finds.map((f, i) => at(.2 + .1 * i, h("p", { class: "line" }, `find("${f.arg}")`, h("span", { class: "ret" }, ` ${plural(f.n, "box")}`)))),
+          cs.depth && cs.depth.length > 1 ? at(.46, h("p", { class: "line" }, "compute_depth()", h("span", { class: "ret" }, ` ${cs.depth.map(v => v.toFixed(5)).join(" and ")}`))) : null)
+        : box("Calls", callList(on), h("p", { class: "small muted" }, "This row’s archive holds the returned region, not the boxes of each call.")),
+        at(.64, box("Returned b̂", h("p", {}, none ? [h("b", {}, "No region. "), cs.error || ""] : whole ? h("b", {}, "The whole picture") : h("b", {}, "One region (dotted)"))))],
+      scan: !!finds, layer: () => [...(finds || []).flatMap((f, k) => f.boxes.map(b => at(.2 + .12 * k, h("g", {}, rectOf(b, k ? "bx cand2" : "bx cand"), label(b[0], b[1], "nm", f.arg, "start"))))), ...(pb ? [at(.62, rectOf(pb, whole ? "bx ret all" : "bx ret"))] : [])] });
+    const diffs = pb ? [["left edge", pb[0]], ["top edge", pb[1]], ["right edge", W - pb[2]], ["bottom edge", H - pb[3]]] : [];
+    push({ id: "g4", node: "chk", n: 7, edges: ["r"], dur: 5.6, kind: "computed", title: "Result checks: G4", short: "G4", val: bad ? "G4 fails" : "G4 ok", bad, 
+      plain: none ? "G4 asks whether there is a real region at all. There is none, so the answer cannot be used." : whole ? `The program handed back the entire picture. ${/if not \w+: return image_patch|return image_patch\b/.test(program) ? "Its own fallback line does that when a search finds nothing. " : ""}That is an answer to no question, so G4 fails.` : "G4 asks one thing: is this a real region, or did the program hand back the whole picture? Four numbers are compared. It is a real region.",
+      tech: "G4 of the specification: it fires when there is no patch, or when every edge of the patch is within 1 pixel of the picture’s edge. Computed here from the archived box; no model is involved.",
+      in: () => [box("Region b̂", h("p", {}, none ? "none" : `${Math.round(pb[2] - pb[0])} × ${Math.round(pb[3] - pb[1])} pixels in a picture of ${W} × ${H}`))],
+      out: () => [pb ? box("Distance to the picture’s edge", h("table", { class: "chk plain" }, h("tbody", {}, ...diffs.map(([k, v], i) => at(.2 + .1 * i, h("tr", {}, h("td", {}, k), h("td", { class: "n" }, `${Math.abs(Math.round(v))} px`))))))) : null,
+        verdict(!bad, "Passes: it is a real region.", none ? "Fails: there is no region." : "Fails: all four are within 1 pixel.", .72), none ? lane("P warn", "A check fails: to block 9", "the detector answers instead", .82) : null], layer: () => pb ? [rectOf(pb, "bx ret")] : [] });
+    if (!none) {
+      const ok = !C.REJECT[o], asserts = (test || "").split("\n").filter(l => /^\s*assert/.test(l)), firstFail = testFinds && testFinds.length && testFinds[0].n === 0 && o === "assert_fail";
+      push({ id: "pt", node: "chk", n: 7, fn: firstFail ? ["exists"] : calls(test, "guard"), edges: ["pt"], also: ["tcalls"], dur: 7.6, kind: "archived", title: "Result checks: property test", short: "Test", wide: true, val: d.fallback ? (whole && !ok ? "both fail" : ok ? "G4 fails" : "test fails") : "both pass", bad: d.fallback, ms: cs.ms && cs.ms["test execution"], off: d.fallback ? [] : ["b0"],
+        plain: "A second small program asks simple questions about the returned region only. It was written from the sentence alone, before anyone saw the answer, so it cannot be bent to fit it.",
+        tech: "DeepSeek-Coder-V2-Lite writes the test from the expression (prompts/proptest_refcoco.prompt, greedy, 192 new tokens; the PropTest idea). It runs on the returned patch. Every outcome except “pass” rejects the answer. One failure of either check is enough (scripts/e24_analyze.py).",
+        in: () => [box("Region b̂", h("p", {}, "only what is inside the dotted box")), box("Test for this sentence", code(test || "(no test)", "lines", .12, .4))],
+        out: () => [firstFail ? box("Run on the region", at(.5, h("p", { class: "line" }, `exists("${testFinds[0].arg}")`, h("span", { class: "ret" }, " 0 found")))) : asserts.length > 1 && !ok && o === "assert_fail" ? box("Run on the region", at(.5, h("p", { class: "small muted" }, `One of the ${asserts.length} questions was answered “no”.`))) : null,
+          verdict(ok, "Passes: every question is answered “yes”.", { assert_fail: "Fails: an answer is “no”.", test_error: "Fails: the test itself raised an error.", no_test: "Fails: there is no usable test.", program_fail: "Fails: the program returned no region." }[o] || "Fails.", .62),
+          lane(d.fallback ? "P warn" : "T", d.fallback ? "A check fails: to block 9" : "Both pass: to block 8", d.fallback ? `because ${d.why.join(", and ")}` : "b̂ is kept", .76)],
+        layer: () => pb ? [at(.08, h("path", { class: "shade", d: `M0 0H${W}V${H}H0ZM${pb[0]} ${pb[1]}V${pb[3]}H${pb[2]}V${pb[1]}Z`, "fill-rule": "evenodd" })), rectOf(pb, "bx ret")] : [] });
+    }
+  }
+  if (fall) push({ id: "b0", node: "b0", n: 9, fn: ["find"], edges: [g1 ? "g1f" : "g4f"], also: ["img2"], sym: { g4f: !bad ? "PT" : C.REJECT[o] && !none ? "G4, PT" : "G4" }, dur: 5.4, kind: "archived", title: ["Corrected B", h("sub", {}, "0"), " fallback"], short: "B0", val: b0 ? "1 box" : "no box", ms: cs.ms && cs.ms["detector only"],
+    plain: "The detector is given the whole sentence, with no program in between. Its single most confident box becomes the answer.", tech: "Corrected baseline B0 (E14, deviation D33): the top-scoring SAM 3 box for the full expression q, taken without a threshold.",
+    in: () => [box("Call", mono(`find("${expression}")`), h("p", { class: "small muted" }, "on the picture I; keep the best one"))],
+    out: () => [box(["Best box b", h("sub", {}, "0")], at(.5, h("p", {}, "Drawn in the picture.")), cs.candidates ? at(.65, h("p", { class: "small muted" }, `Confidence ${f2(cs.candidates[0].score)}; the next best had ${f2(cs.candidates[1].score)}.`)) : null)],
     scan: true, layer: () => b0 ? [at(.5, rectOf(b0, "bx ans"))] : [] });
-  else push({ id: "keep", node: "keep", edges: ["c", "T1"], dur: 3.6, kind: "computed", title: "The program’s answer is kept", val: "1 box",
-    plain: "The region the program returned becomes the answer, and the program comes with it as the explanation.", tech: "Accepted programs are the selective part of the system: their accuracy and coverage are on the Findings page.",
-    in: () => [box("Decision", h("p", {}, "keep"))], out: () => [box("Answer", at(.3, h("p", {}, "The program’s box, unchanged.")))], layer: () => pb ? [at(.2, rectOf(pb, "bx ans"))] : [] });
-  const p1 = pb ? C.iou(pb, row.gt) : 0, a1 = ans ? C.iou(ans, row.gt) : 0, b1 = b0 ? C.iou(b0, row.gt) : 0;
-  push({ id: "out", node: "out", edges: [d.fallback ? "P2" : "T2"], dur: 7, kind: "result", title: "Answer", val: a1 >= .5 ? "right" : "wrong", bad: a1 < .5,
-    plain: a1 >= .5 ? (p1 < .5 ? "The checks turned a wrong answer into a right one, and the record says why." : "The answer matches the benchmark’s own box.") : (p1 >= .5 ? "This time the check was wrong: the program had the right box and it was dropped. The site shows these cases too." : "The answer is wrong, and it is shown as it is."),
-    tech: "Overlap (IoU) with the annotated box, computed here from the archived boxes. 0.5 or more counts as right, the usual rule on RefCOCO.",
-    in: () => [box("Final box", h("p", {}, d.fallback ? "from the detector" : "from the program"))],
-    out: () => [box("Overlap with the benchmark’s own box (dashed)", scoreRows([{ sw: "ans", name: "Spec-Guard", v: a1, ok: a1 >= .5, main: true }, { sw: "ret", name: "Program without checks", v: p1, ok: p1 >= .5 }, { sw: "none", name: "Detector only", v: b1, ok: b1 >= .5 },
-      ...(vlm ? [{ sw: "vl", name: "Qwen3-VL-8B, asked directly", v: C.iou(vlm, row.gt), ok: C.iou(vlm, row.gt) >= .5 }] : [])], cs.film ? .34 : .5), at(.86, h("p", { class: "small muted" }, "0.5 or more counts as right.")))],
-    layer: () => [at(.36, h("g", {}, rectOf(row.gt, "bx gth"), rectOf(row.gt, "bx gt"))), ...(vlm ? [at(.7, rectOf(vlm, "bx vl"))] : []), ...(ans ? [at(.14, rectOf(ans, "bx ans"))] : [])] });
+  const ans = fall ? b0 : pb, pp = sg.program_box, p1 = pp ? C.iou(pp, row.gt) : 0, a1 = ans ? C.iou(ans, row.gt) : 0, b1 = b0 ? C.iou(b0, row.gt) : 0;
+  push({ id: "out", node: "out", n: 8, edges: [fall ? "b0" : "a"], dur: 7, kind: "result", title: "Final answer", short: "Answer", val: a1 >= .5 ? "right" : "wrong", bad: a1 < .5,
+    plain: cs.fault ? "Even with a broken program the system still answers: the static check stopped it, and the detector stepped in." : a1 >= .5 ? (p1 < .5 ? "The checks turned a wrong answer into a right one, and the record says why." : fall ? "The program was right too, but a check rejected it. The detector’s box is also right, so nothing is lost." : "The answer matches the benchmark’s own box, and the program explains it.") : (p1 >= .5 ? "This time the checks were wrong: the program had the right box and it was dropped. The site shows these cases too." : "The answer is wrong, and it is shown as it is."),
+    tech: "One box: b̂ from the program, or b0 from the detector. Overlap (IoU) with the annotated box is computed here from the archived boxes. 0.5 or more counts as right, the usual rule on RefCOCO.",
+    in: () => [box("Final box", h("p", {}, fall ? ["b", h("sub", {}, "0"), ", from the detector"] : "b̂, from the program"))],
+    out: () => [box("Overlap with the benchmark’s own box (dashed)", scoreRows([{ sw: "ans", name: "Spec-Guard", v: a1, ok: a1 >= .5, main: true }, ...youRow(cs, row.gt), { sw: "ret", name: cs.fault ? "The program before you broke it" : "Program without checks", v: p1, ok: p1 >= .5 }, { sw: "none", name: "Detector only", v: b1, ok: b1 >= .5 },
+      ...(vlm ? [{ sw: "vl", name: "Qwen3-VL-8B, asked directly", v: C.iou(vlm, row.gt), ok: C.iou(vlm, row.gt) >= .5 }] : [])], film ? .34 : .5), at(.86, h("p", { class: "small muted" }, "0.5 or more counts as right.")))],
+    layer: () => [at(.36, h("g", {}, rectOf(row.gt, "bx gth"), rectOf(row.gt, "bx gt"))), ...(vlm ? [at(.7, rectOf(vlm, "bx vl"))] : []), ...(ans ? [at(.14, rectOf(ans, "bx ans"))] : []), ...(cs.guess ? [at(.55, rectOf(cs.guess, "bx you"))] : [])] });
   return S;
+}
+function callCode(src, hl) {               // the program with the lines that call the perception API marked
+  const pre = code(src, "still"), L = src.replace(/\n+$/, "").split("\n");
+  [...pre.querySelectorAll(".ln")].forEach((s, i) => { if (hl && L[i].includes(hl)) s.classList.add("hl"); else if (calls(L[i], "guard").length) s.prepend(at(.16 + .4 * i / L.length, E.h("i", { class: "cm" }))); });
+  return pre;
 }
 
 /* ------------------------------------------------------------------ loading a case */
 const base = id => id.split("#")[0];
 async function loadRouter(id, edit) {
   const [row, det, g, cases] = await Promise.all([E.api(`/api/rows/${encodeURIComponent(id)}`), data("detections"), data("c5g"), data("cases")]), wk = (((await E.summary()).phase2b || {}).walkthrough || []).find(c => c.id === id);
-  const own = edit && edit.custom, d = wk ? { t: wk.finds[0].arg, b: wk.finds[0].boxes, s: [] } : det.rows[base(id)], tr = !edit && cases.trace[id], isP = row.route === "P";
+  const own = edit && edit.custom, full = wk ? { t: wk.finds[0].arg, b: wk.finds[0].boxes, s: [] } : det.rows[base(id)], tr = !edit && cases.trace[id], isP = row.route === "P";
+  const tau = edit && edit.tau, k = tau && full ? full.s.map((v, i) => [v, i]).filter(([v]) => v >= tau).map(([, i]) => i) : null, d = k ? { t: full.t, b: k.map(i => full.b[i]), s: k.map(i => full.s[i]) } : full;
   const gb = g.rows[id];
-  return { sys: "router", id, row, W: row.width, H: row.height, src: E.orImg(row), det: d, custom: !!own, expression: own ? edit.expression : row.expression, line: edit ? edit.line : row.normalised, edited: !!edit,
+  return { sys: "router", id, row, W: row.width, H: row.height, src: E.orImg(row), det: d, full, tau, custom: !!own, expression: own ? edit.expression : row.expression, line: edit && edit.line ? edit.line : row.normalised, edited: !!edit,
     programP: isP ? row.program : row.generated_program, guardP: row.spec_guard_on_generated, boxesP: isP ? row.router_boxes : gb ? gb.b : [], errorP: isP ? (row.execution && row.execution.error) : gb && gb.e, ms: tr ? tr.stages_ms : null };
 }
-async function loadGuard(split, index) {
-  const sid = split === "refcoco_testB" || split === "refcocop_testB" ? "c5_ds_specguard" : "specguard";
-  const [row, pr, cases, sum] = await Promise.all([E.api(`/api/refcoco/rows/${split}/${index}`), E.api(`/api/refcoco/program/${split}/${index}/${sid}`), data("cases"), E.summary()]);
+async function loadGuard(split, index, edit) {
+  const testB = /testB$/.test(split), cell = (testB && edit && edit.cell) || "c5_ds", sid = testB ? `${cell}_specguard` : "specguard", [cond, coder] = cell.split("_");
+  const [row, pr, cases, sum, flow, prompts] = await Promise.all([E.api(`/api/refcoco/rows/${split}/${index}`), E.api(`/api/refcoco/program/${split}/${index}/${sid}`), data("cases"), E.summary(), data("flow"), data("prompts")]);
   const sg = row.systems.find(s => s.id === sid); if (!sg) throw new Error("No Spec-Guard record for this row.");
-  const key = `${split}:${index}`, wk = ((sum.phase2b || {}).walkthrough || []).find(c => c.id === key), tr = cases.trace[key];
-  const v = row.systems.find(s => s.id === "qwen3vl"), pg = row.systems.find(s => s.kind === "program" && s.coder === "ds" && s.cond === "c5" && s.stack === "modern");
-  return { sys: "guard", id: key, split, index, row, W: row.W, H: row.H, src: E.rcImg(row, split, index), expression: row.query, sg: wk ? { ...sg, program_box: wk.program_box, b0_box: wk.b0_box, test_outcome: wk.test_outcome } : sg,
-    hl: key === "refcoco_testB:2" ? "in_front =" : null, program: (wk ? wk.program : pr && pr.program) || "(no program text stored)", test: wk ? wk.property_test : pr && pr.test, finds: wk ? wk.finds : null, testFinds: wk ? wk.test_finds : null,
-    vlm: wk ? wk.vlm[0] : v && v.box, ms: tr ? tr.stages_ms : null, depth: tr ? tr.depth : null, candidates: tr ? tr.candidates : null, error: pg && pg.error };
+  const key = `${split}:${index}`, reg = cell === "c5_ds", wk = reg && ((sum.phase2b || {}).walkthrough || []).find(c => c.id === key), tr = reg && cases.trace[key];
+  const v = row.systems.find(s => s.id === "qwen3vl"), pg = row.systems.find(s => s.kind === "program" && s.coder === coder && s.cond === cond && s.stack === "modern");
+  const fl = flow.guard.find(f => f.split === split && f.cell === cell), g1 = Object.entries((fl && fl.g1) || {}).find(([, l]) => l.includes(index)), fault = edit && edit.fault, text = (wk ? wk.program : pr && pr.program) || "(no program text stored)";
+  return { sys: "guard", id: key, split, index, cell, level: cond.toUpperCase(), coder, cells: testB, prompts, row, W: row.W, H: row.H, src: E.rcImg(row, split, index), expression: row.query, sg: wk ? { ...sg, program_box: wk.program_box, b0_box: wk.b0_box, test_outcome: wk.test_outcome } : sg,
+    g1: g1 ? g1[0] : null, fault, edited: !!fault, original: fault ? text : null, hl: key === "refcoco_testB:2" && reg ? "in_front =" : null, program: fault ? C.BREAK[fault].f(text) : text, test: wk ? wk.property_test : pr && pr.test, finds: wk ? wk.finds : null, testFinds: wk ? wk.test_finds : null,
+    vlm: wk ? wk.vlm[0] : v && v.box, ms: tr && !fault ? tr.stages_ms : null, depth: tr ? tr.depth : null, candidates: tr ? tr.candidates : null, error: pg && pg.error };
 }
 export { loadRouter, loadGuard, data };
 
 /* ------------------------------------------------------------------ the player */
-const KIND = { given: ["given", "Input"], archived: ["archived", "Model output, from the archived run"], computed: ["computed", "Rule, computed in your browser"], result: ["result", "Result"] };
+const KIND = { given: ["given", "Input"], archived: ["archived", "Model output, from the archived run"], computed: ["computed", "Rule, computed in your browser"], rule: ["computed", "Rule, no model"], result: ["result", "Result"] };
 
 export function createPlayer(root, env, opts = {}) {
   E = env;
   const { h, $$ } = E, film = !!opts.film;
-  const P = { cs: null, steps: [], T: 0, playing: false, speed: 1, mode: opts.mode || "plain", cur: -1, total: 0, onstep: null };
+  const P = { cs: null, steps: [], T: 0, playing: false, speed: 1, mode: opts.mode || "plain", cur: -1, total: 0, onstep: null, guess: null, R: null };
   const board = h("div", { class: "sim-board" }), stageBox = h("div", { class: "sim-stage" }), insp = h("div", { class: "sim-insp" });
   const title = h("div", { class: "sim-title", "aria-live": film ? null : "polite" }), say = h("p", { class: "sim-say" }), inB = h("div", { class: "io in" }), outB = h("div", { class: "io out" }), extra = h("div", { class: "sim-extra" });
   const grid = h("div", { class: "io-grid" }, h("section", { "aria-label": "Input of this block" }, h("h4", {}, "Input"), inB), h("section", { "aria-label": "Output of this block" }, h("h4", {}, "Output"), outB)); insp.append(title, say, grid, extra);
-  const bar = h("div", { class: "sim-bar" });
-  root.replaceChildren(board, film ? "" : bar, h("div", { class: "sim-body" }, stageBox, insp));
+  const bar = h("div", { class: "sim-bar" }), body = h("div", { class: "sim-body" }, stageBox, insp);
+  root.replaceChildren(board, film ? "" : bar, body);
   let refs = {};
 
   function drawBoard(sys) {
-    const s = SCHEMA[sys], svg = h("svg", { class: "sch", viewBox: "0 0 1240 240", role: "group", "aria-label": "Diagram of the system; each block is a button" });
-    refs = { nodes: {}, edges: {}, tracks: {} };
-    for (const [k, d] of Object.entries(s.edges)) { const t = h("path", { class: "trk", d }), f = h("path", { class: "flow", d }); svg.append(t, f); refs.edges[k] = f; refs.tracks[k] = t; f._len = 0; }
-    svg.append(h("rect", { class: "rack", x: s.rack.x, y: s.rack.y, width: s.rack.w, height: s.rack.h, rx: 10 }), h("text", { class: "rk-t", x: s.rack.x + 12, y: s.rack.y + 21 }, "Sandbox"));
-    refs.rack = svg.querySelector(".rack");
-    const add = (n, small) => {
-      const g = h("g", { class: `nd ${n.cls || ""} ${small ? "sm" : ""}`, tabindex: film ? null : 0, role: "button", "aria-label": `${n.t}, ${n.s}` }, h("rect", { x: n.x, y: n.y, width: n.w, height: small ? n.h : 56, rx: small ? 6 : 9 }));
-      if (small) g.append(h("text", { x: n.x + 9, y: n.y + 15 }, n.t), h("text", { class: "s", x: n.x + 9, y: n.y + 27.5 }, n.s), refs.nodes[n.id + ":v"] = h("text", { class: "v", x: n.x + n.w - 8, y: n.y + 21, "text-anchor": "end" }));
-      else g.append(h("text", { x: n.x + n.w / 2, y: n.y + 24, "text-anchor": "middle" }, n.t), h("text", { class: "s", x: n.x + n.w / 2, y: n.y + 41, "text-anchor": "middle" }, n.s), refs.nodes[n.id + ":v"] = h("text", { class: "v", x: n.x + n.w / 2, y: n.y + 74, "text-anchor": "middle" }));
-      const go = () => { const i = P.steps.findIndex(x => x.node === n.id || (x.also || []).includes(n.id)); if (i >= 0) { pause(); seek(startOf(i) + P.steps[i].dur * .999); } };
-      g.addEventListener("click", go); g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); go(); } });
-      refs.nodes[n.id] = g; svg.append(g);
-    };
-    s.nodes.forEach(n => add(n)); s.rack.rows.forEach(n => add(n, true));
-    const [px, py] = s.pivot;
-    refs.lever = h("line", { class: "lever", x1: px, y1: py, x2: px + 26, y2: py }); refs.pivot = [px, py];
-    for (const [k, [t, x, y]] of Object.entries(s.laneLabels)) { refs[`lab${k}`] = h("text", { class: "ll", x, y }, t); svg.append(refs[`lab${k}`]); }
-    svg.append(refs.lever, h("circle", { class: "piv", cx: px, cy: py, r: 6.5 }), refs.puck = h("circle", { class: "puck", r: 6, cx: -20, cy: -20 }));
-    board.replaceChildren(h("div", { class: "sch-wrap" }, svg)); refs.svg = svg; refs.wrap = board.firstChild;
-    for (const f of Object.values(refs.edges)) f._len = f.getTotalLength();
+    const go = id => { const fn = id.startsWith("api:") ? id.slice(4) : null, hits = P.steps.map((s, i) => [s, i]).filter(([s]) => fn ? (s.fn || []).includes(fn) : s.node === id); if (!hits.length) return; const i = (hits.find(([, i]) => i > P.cur && P.steps[P.cur] && P.steps[P.cur].node === id) || hits[0])[1]; pause(); seek(endOf(i)); };
+    P.R = A.drawArch(sys, { pick: film ? null : go });
+    board.className = `sim-board ${sys}`; board.replaceChildren(h("div", { class: "sch-wrap" }, P.R.svg)); refs.wrap = board.firstChild; A.measure(P.R);
   }
   function drawStage(cs) {
     const img = cs.src ? h("img", { src: cs.src, alt: `Test image for “${cs.expression}”`, draggable: "false" }) : h("div", { class: "empty" }, "This picture is not stored here. The boxes are drawn at their true positions.");
@@ -377,65 +359,72 @@ export function createPlayer(root, env, opts = {}) {
     refs.ov = h("svg", { class: "sov", viewBox: `${x0} ${y0} ${cw} ${ch}`, "aria-hidden": "true" }); refs.scan = h("div", { class: "scan", hidden: true });
     refs.stage = h("div", { class: "sim-pic", style: `--ar:${cw / ch};aspect-ratio:${cw}/${ch}` }, img, refs.ov, refs.scan);
     refs.legend = h("p", { class: "sim-legend" });
-    stageBox.replaceChildren(refs.stage, refs.legend); fit();
+    stageBox.replaceChildren(refs.stage, refs.legend); fit(); if (!film) guessing();
   }
   function fit() { if (!refs.stage || !P.cs) return; const w = refs.stage.clientWidth; if (w) refs.ov.style.setProperty("--u", ((refs.crop[2] - refs.crop[0]) / w).toFixed(4)); }
   if (typeof ResizeObserver !== "undefined") new ResizeObserver(fit).observe(stageBox);
+
+  /* guess first: the visitor draws a box before the system runs */
+  function guessing() {
+    let from = null, live = null; const st = refs.stage, can = () => P.steps[P.cur] && P.steps[P.cur].guess, pt = e => { const r = st.getBoundingClientRect(); return [clamp((e.clientX - r.left) / r.width) * P.cs.W, clamp((e.clientY - r.top) / r.height) * P.cs.H]; };
+    st.addEventListener("pointerdown", e => { if (!can() || e.button || (e.pointerType !== "mouse" && !st.classList.contains("draw"))) return; e.preventDefault(); pause(); st.setPointerCapture(e.pointerId); from = pt(e); live = null; });
+    st.addEventListener("pointermove", e => { if (!from) return; const q = pt(e); live = [Math.min(from[0], q[0]), Math.min(from[1], q[1]), Math.max(from[0], q[0]), Math.max(from[1], q[1])]; showGuess(live); });
+    const end = () => { if (from && live && live[2] - live[0] > 4 && live[3] - live[1] > 4) { P.guess = live.map(v => Math.round(v)); st.classList.remove("draw"); rebuild(); } else if (from) showGuess(P.guess); from = null; };
+    st.addEventListener("pointerup", end); st.addEventListener("pointercancel", end);
+  }
+  function showGuess(b) { refs.ov.querySelectorAll(".you").forEach(x => x.remove()); if (b) refs.ov.append(rectOf(b, "bx you")); }
+  function rebuild() { P.cs.guess = P.guess; const i = P.cur; P.steps = steps(P.cs); P.cur = -1; seek(endOf(i)); }
+  const steps = cs => cs.sys === "guard" ? guardSteps(cs) : routerSteps(cs);
   const startOf = i => P.steps.slice(0, i).reduce((a, s) => a + s.dur, 0);
 
-  const LEG = { cand: "found by the detector", cand2: "second find()", l0: "one line", ans: "answer", gt: "benchmark’s own box", vl: "Qwen3-VL-8B", ret: "returned by the program" };
+  const LEG = { cand: "found by the detector", cand2: "second find()", ans: "answer", gt: "benchmark’s own box", vl: "Qwen3-VL-8B", ret: "returned by the program, b̂", you: "your guess" };
+  const badge = s => h("span", { class: `bdg ${s.node === "api" ? "api" : `c${s.n}`}` }, s.node === "api" ? "API" : s.n);
   function enter(i) {
-    const s = P.steps[i], cs = P.cs; P.cur = i;
+    const s = P.steps[i], cs = P.cs, R = P.R; P.cur = i;
     const [k, kn] = KIND[s.kind];
-    title.replaceChildren(h("div", {}, h("span", { class: "st-n" }, `Block ${i + 1} of ${P.steps.length}`), h("h3", {}, s.title)), h("span", { class: `kind ${k}` }, s.skipped ? "Skipped for your own question" : film ? kn.split(",")[0] : kn));
+    title.className = `sim-title ${cs.sys}`;
+    title.replaceChildren(badge(s), h("div", {}, h("span", { class: "st-n" }, s.node === "api" ? "Frozen perception API, shared component" : `Block ${s.n} of the architecture`), h("h3", {}, s.title)), h("span", { class: `kind ${k}` }, s.skipped ? "Skipped for your own question" : film ? kn.split(",")[0] : kn));
     say.textContent = P.mode === "tech" ? s.tech : s.plain; grid.classList.toggle("wide", !!s.wide);
     inB.replaceChildren(...s.in().filter(Boolean)); outB.replaceChildren(...s.out().filter(Boolean));
-    extra.replaceChildren(...(s.ms && !film ? [h("p", { class: "small muted" }, `This block took ${s.ms >= 1000 ? `${(s.ms / 1000).toFixed(1)} s` : `${s.ms.toFixed(0)} ms`} in the recorded run on an H100 NVL.`)] : []), ...(s.editable && !cs.custom ? [lineEditor(cs)] : []));
-    const layer = s.layer(); refs.ov.replaceChildren(...layer);
-    const kinds = ["cand", "cand2", "ret", "ans", "gt", "vl"].filter(c => refs.ov.querySelector(`.bx.${c}`));
+    extra.replaceChildren(...(film ? [] : [s.ms ? h("p", { class: "small muted" }, `This block took ${s.ms >= 1000 ? `${(s.ms / 1000).toFixed(1)} s` : `${s.ms.toFixed(0)} ms`} in the recorded run on an H100 NVL.`) : null, s.guess ? guessTool() : null, s.settings ? settingsTool(cs) : null, s.editable ? lineEditor(cs) : null, s.breakable ? breakTool(cs) : null, s.threshold ? thresholdTool(cs) : null].filter(Boolean)));
+    refs.stage.classList.toggle("guessable", !film && !!s.guess); refs.ov.replaceChildren(...s.layer()); if (s.guess && P.guess) showGuess(P.guess);
+    const kinds = Object.keys(LEG).filter(c => refs.ov.querySelector(`.bx.${c}`));
     refs.legend.replaceChildren(...(opts.crop && kinds.length < 3 ? [h("span", {}, "Lower part of the picture")] : []), ...kinds.map(c => h("span", {}, h("i", { class: `sw ${c}` }), LEG[c])));
     refs.timed = [inB, outB, refs.ov].flatMap(b => [...b.querySelectorAll("[data-at]")]).map(el => [el, +el.dataset.at, !!el.dataset.snap]);
     refs.dims = [...refs.ov.querySelectorAll("[data-dim]")].map(el => [el, +el.dataset.dim]);
-    const alsoT = [...(s.also || [])];
-    P.steps.forEach((x, j) => { const n = refs.nodes[x.node]; if (!n) return; n.classList.toggle("done", j < i); n.classList.toggle("now", j === i); });
-    for (const r of SCHEMA[cs.sys].rack.rows) { const n = refs.nodes[r.id], own = P.steps.some(x => x.node === r.id), used = P.steps.findIndex(x => (x.also || []).includes(r.id)); if (!own) { n.classList.toggle("done", used >= 0 && used < i); n.classList.toggle("now", alsoT.includes(r.id)); } }
-    refs.rack.classList.toggle("now", SCHEMA[cs.sys].rack.rows.some(r => r.id === s.node));
-    if (!film && refs.wrap.scrollWidth > refs.wrap.clientWidth) { const n = [...SCHEMA[cs.sys].nodes, ...SCHEMA[cs.sys].rack.rows].find(x => x.id === s.node); if (n) refs.wrap.scrollTo({ left: (n.x + n.w / 2) / 1240 * refs.wrap.scrollWidth - refs.wrap.clientWidth / 2, behavior: P.playing && !E.reduced ? "smooth" : "auto" }); }
+    if ((!film || opts.follow) && refs.wrap.scrollWidth > refs.wrap.clientWidth) { const n = R.nodes[s.node] || A.ARCH[cs.sys].api; refs.wrap.scrollTo({ left: (n.x + n.w / 2) / A.VB[2] * refs.wrap.scrollWidth - refs.wrap.clientWidth / 2, behavior: (P.playing || opts.follow) && !E.reduced ? "smooth" : "auto" }); }
     if (P.onstep) P.onstep(i, s);
   }
   function render(T) {
     if (!P.steps.length) return;
     P.T = clamp(T, 0, P.total);
     let i = 0, a = 0; while (i < P.steps.length - 1 && P.T >= a + P.steps[i].dur) { a += P.steps[i].dur; i++; }
-    const s = P.steps[i], u = clamp((P.T - a) / s.dur);
+    const s = P.steps[i], u = clamp((P.T - a) / s.dur), R = P.R;
     if (i !== P.cur) enter(i);
-    const fade = .32 / s.dur;
-    for (const [el, t, snap] of refs.timed) { const o = snap ? (u >= t ? 1 : 0) : clamp((u - t) / fade); el.style.opacity = u >= .998 ? 1 : o; }
-    for (const [el, t] of refs.dims) { const k = clamp((u - t) / (fade * 1.5)); if (k > 0) el.style.opacity = 1 - .5 * k; }
-    // schematic: edges already travelled, the packet on the way in, the lever
-    const goneE = new Set(P.steps.slice(0, i).flatMap(x => [...x.edges, ...(x.also2 || [])])), nowE = s.edges, total = nowE.reduce((n, k) => n + refs.edges[k]._len, 0), way = ease(u / Math.min(.3, 1.1 / s.dur)) * total;
-    let left = way, pk = null;
-    for (const [k, f] of Object.entries(refs.edges)) { f.style.strokeDasharray = `${f._len} ${f._len}`; f.style.strokeDashoffset = goneE.has(k) ? 0 : f._len; }
-    for (const k of nowE) { const f = refs.edges[k], go = clamp(left, 0, f._len); f.style.strokeDashoffset = f._len - go; if (left > 0) pk = f.getPointAtLength(go); left -= f._len; }
-    for (const k of s.also2 || []) refs.edges[k].style.strokeDashoffset = refs.edges[k]._len * (1 - ease(u / .25));
-    const moving = pk && way < total - .5;
-    refs.puck.setAttribute("cx", moving ? pk.x : -20); refs.puck.setAttribute("cy", moving ? pk.y : -20);
-    const li = P.steps.findIndex(x => x.lane), ln = li >= 0 ? P.steps[li].lane : null, k = li < 0 ? 0 : i > li ? 1 : i === li ? ease((u - .78) / .14) : 0, [px, py] = refs.pivot, q0 = ln && refs.edges[`${ln}1`].getPointAtLength(34), tgt = q0 ? [q0.x, q0.y] : [px + 26, py];
-    refs.lever.setAttribute("x2", px + 26 + (tgt[0] - px - 26) * k); refs.lever.setAttribute("y2", py + (tgt[1] - py) * k);
-    refs.lever.classList.toggle("set", k > .5); for (const q of ["T", "P"]) refs[`lab${q}`].classList.toggle("on", k > .5 && ln === q);
-    for (const q of ["T", "P"]) for (const [e, tr] of Object.entries(refs.tracks)) if (e.startsWith(q) && e.length === 2) tr.classList.toggle("off", k > .5 && ln !== q);
-    P.steps.forEach((x, j) => { const v = refs.nodes[x.node + ":v"]; if (v) { const on = j < i || (j === i && u > .7); v.textContent = on ? x.val : ""; refs.nodes[x.node].classList.toggle("bad", !!x.bad && on); } });
-    if (refs.scan) { const q = s.scan ? (u - .16) / .5 : -1, on = q > 0 && q < 1; refs.scan.hidden = !on; if (on) refs.scan.style.top = `${(100 * q).toFixed(2)}%`; }
+    const mu = s.map ? Math.min(1, s.map / s.dur) : 0, ud = mu ? (mu < 1 ? clamp((u - mu) / (1 - mu - (s.shut || 0) / s.dur)) : 0) : u, fade = .32 / Math.max(.4, s.dur * (1 - mu));
+    for (const [el, t, snap] of refs.timed) { const o = snap ? (ud >= t ? 1 : 0) : clamp((ud - t) / fade); el.style.opacity = ud >= .998 ? 1 : +o.toFixed(3); }
+    for (const [el, t] of refs.dims) { const k = clamp((ud - t) / (fade * 1.5)); if (k > 0) el.style.opacity = 1 - .5 * k; }
+    // the figure: arrows already travelled, the packet on its way in, the state of every block
+    const done = new Set(P.steps.slice(0, i).flatMap(x => [...x.edges, ...(x.also || [])])), inT = mu ? mu * .8 : opts.arrive || Math.min(.3, 1.2 / s.dur), way = ease(u / inT), k = ease((u - inT * (s.edges.length ? .55 : 0)) / inT);
+    A.paint(R, { done, now: s.edges, way, also: s.also || [], k });
+    for (const [n, e] of Object.entries(R.edges)) { const lit = done.has(n) || s.edges.includes(n) || (s.also || []).includes(n); e.labels.forEach(l => l.classList.toggle("lit", lit)); }
+    const st = {}, val = {}, bad = {}, off = new Set(), used = new Set(); let apiSeen = false;
+    P.steps.forEach((x, j) => { const on = j < i || (j === i && u > (mu ? (mu < 1 ? .96 : .7) : .7)); if (j <= i) { if (x.node !== "api") st[x.node] = j === i ? "now" : "done"; if (x.fn && x.fn.length) apiSeen = true; } if (j < i) (x.fn || []).forEach(f => used.add(f)); if (on) { if (x.node !== "api") { val[x.node] = x.val; bad[x.node] = !!x.bad; } (x.off || []).forEach(n => off.add(n)); } });
+    for (const [n, g] of Object.entries(R.nodes)) { const c = `an c${g.n} ${st[n] || ""} ${off.has(n) ? "off" : ""} ${bad[n] ? "bad" : ""}`; if (g._c !== c) { g.g.setAttribute("class", c); g._c = c; } const t = val[n] || ""; if (g.v.textContent !== t) g.v.textContent = t; }
+    const ac = `api ${s.node === "api" || (s.fn && s.fn.length) ? "now" : apiSeen ? "done" : ""}`; if (R._a !== ac) { R.apiG.setAttribute("class", ac); R._a = ac; }
+    for (const [f, g] of Object.entries(R.api)) { const c = `fn ${(s.fn || []).includes(f) && u > inT * .8 ? "hot" : used.has(f) ? "used" : ""}`; if (g._c !== c) { g.g.setAttribute("class", c); g._c = c; } }
+    P.u = u;
+    if (refs.scan) { const q = s.scan ? (ud - .16) / .5 : -1, on = q > 0 && q < 1; refs.scan.hidden = !on; if (on) refs.scan.style.top = `${(100 * q).toFixed(2)}%`; }
     if (!film) { P.segs.forEach((g, j) => { g.style.setProperty("--f", j < i ? 1 : j > i ? 0 : u); g.setAttribute("aria-current", j === i ? "step" : "false"); }); P.bBack.disabled = P.T <= 0; P.bNext.disabled = i === P.steps.length - 1 && u >= .998; }
   }
   const seek = T => { P.fresh = false; render(T); ui(); };
   let last = 0, raf = 0;
   const loop = now => { if (!P.playing) return; const dt = Math.min(.1, (now - last) / 1000); last = now; render(P.T + dt * P.speed); if (P.T >= P.total) return pause(); raf = requestAnimationFrame(loop); };
-  function play() { if (P.playing || !P.steps.length) return; if (P.fresh || P.T >= P.total - .01) { P.cur = -1; P.T = 0; } P.fresh = false; P.playing = true; ui(); if (!film) { const r = root.getBoundingClientRect(); if (r.top < 60 || r.top > innerHeight * .3) scrollBy({ top: r.top - 72, behavior: "smooth" }); } last = performance.now(); raf = requestAnimationFrame(loop); }
+  function play() { if (P.playing || !P.steps.length) return; if (P.fresh || P.T >= P.total - .01) { P.cur = -1; P.T = 0; } P.fresh = false; P.playing = true; ui(); if (!film && !document.fullscreenElement) { const r = root.getBoundingClientRect(); if (r.top < 60 || r.top > innerHeight * .3) scrollBy({ top: r.top - 72, behavior: "smooth" }); } last = performance.now(); raf = requestAnimationFrame(loop); }
   function pause() { P.playing = false; cancelAnimationFrame(raf); ui(); }
   const idx = () => { let i = 0, a = 0; while (i < P.steps.length - 1 && P.T >= a + P.steps[i].dur - 1e-6) { a += P.steps[i].dur; i++; } return i; };
   const endOf = i => startOf(i) + P.steps[i].dur * .999;
-  function next() { pause(); const i = idx(), e = endOf(i); seek(P.T < e - .01 ? e : i + 1 < P.steps.length ? endOf(i + 1) : e); }
+  function next() { pause(); if (P.fresh) return seek(endOf(0)); const i = idx(), e = endOf(i); seek(P.T < e - .01 ? e : i + 1 < P.steps.length ? endOf(i + 1) : e); }
   function back() { pause(); const i = idx(); seek(i ? endOf(i - 1) : 0); }
 
   if (!film) {
@@ -447,51 +436,123 @@ export function createPlayer(root, env, opts = {}) {
       if (e.key === " ") { e.preventDefault(); P.playing ? pause() : play(); } else if (e.key === "ArrowRight") { e.preventDefault(); next(); } else if (e.key === "ArrowLeft") { e.preventDefault(); back(); } });
   }
   function ui() { if (film) return; const done = P.T >= P.total - .01; P.bPlay.textContent = P.playing ? "Pause" : P.fresh || P.T <= 0 ? "Run the simulation" : done ? "Run again" : "Continue"; }
+
+  /* ---- things to try, each at the block it belongs to ---- */
+  const tool = (t, sub, ...kids) => h("div", { class: "try" }, h("h4", {}, t), sub ? h("p", { class: "small muted" }, sub) : null, ...kids);
+  function guessTool() {
+    const touch = matchMedia("(pointer:coarse)").matches;
+    return tool("Guess first", P.guess ? "Your box is in the picture. Run the simulation and compare it with the system’s answer in the last block." : "Where would you put the box? Drag one in the picture, then run the simulation and compare.",
+      h("div", { class: "try-row" }, touch ? h("button", { type: "button", class: "btn sm", onclick: () => refs.stage.classList.toggle("draw") }, P.guess ? "Draw again" : "Draw a box") : null, P.guess ? h("button", { type: "button", class: "btn sm", onclick: () => { P.guess = null; rebuild(); } }, "Remove my box") : null));
+  }
+  function settingsTool(cs) {
+    const L = [["c5_ds", "C5, DeepSeek-Coder-V2-Lite", "the registered system"], ["c5_q7", "C5, Qwen2.5-Coder-7B", "another code model"], ["c1_ds", "C1, DeepSeek-Coder-V2-Lite", "the tools only"]];
+    return tool("Same question, another prompt or code model", "Each of these was run on the whole test set, so the program you will see is the archived one.", h("div", { class: "try-row" }, ...L.map(([c, t, s]) => h("button", { type: "button", class: "btn sm", "aria-pressed": String(c === cs.cell), title: s, onclick: () => c !== cs.cell && load({ sys: "guard", split: cs.split, index: cs.index, edit: c === "c5_ds" ? null : { cell: c } }, true) }, t))));
+  }
+  function breakTool(cs) {
+    const go = f => load({ sys: "guard", split: cs.split, index: cs.index, edit: { cell: cs.cell, ...(f ? { fault: f } : {}) } }, false, "g1");
+    return tool("Break the program yourself", "Damage the text and see what the static check says. The verdicts are those of the real check, tested on every archived program.", h("div", { class: "try-row" }, ...Object.entries(C.BREAK).map(([k, b]) => h("button", { type: "button", class: "btn sm", "aria-pressed": String(cs.fault === k), onclick: () => go(k) }, b.t)), cs.fault ? h("button", { type: "button", class: "btn sm", onclick: () => go(null) }, "Restore it") : null));
+  }
+  function thresholdTool(cs) {
+    const t0 = cs.tau || TAU, out = h("p", { class: "small", role: "status" }), r = h("input", { type: "range", min: "0.40", max: "0.95", step: "0.01", value: t0, "aria-label": "Detector threshold" }), num = h("b", { class: "num" }), T = C.route(cs.expression, cs.line).template;
+    const same = (a, b) => (!a && !b) || (a && b && a.join() === b.join()), ref = C.runTemplate(T, cs.full.b).answer;
+    const upd = () => { const v = +r.value, k = cs.full.b.filter((_, i) => cs.full.s[i] >= v), a = C.runTemplate(T, k).answer; num.textContent = v.toFixed(2); out.textContent = `${k.length} of ${plural(cs.full.b.length, "box")} stay. ${!a ? "The program would return nothing." : same(a, ref) ? "The answer stays the same." : "The answer moves to another box."}`; };
+    r.addEventListener("input", upd); r.addEventListener("change", () => load({ sys: "router", id: cs.id, edit: +r.value > TAU ? { tau: +r.value } : null }, false, "find")); upd();
+    return tool("What if the detector were stricter?", "Move the confidence threshold. Counting depends on every box, so one lost box can move the answer. The system itself always uses 0.40.", h("div", { class: "try-row" }, r, num), out);
+  }
   function lineEditor(cs) {                    // change the normaliser's line and watch the check react
     const inp = h("input", { type: "text", class: "line-in", value: cs.line, "aria-label": "Fixed-form line", spellcheck: "false", maxlength: "160" }), out = h("p", { class: "small", role: "status" }), run = h("button", { type: "button", class: "btn sm" }, "Run with this line");
     const upd = () => { const r = C.route(cs.expression, inp.value), bad = r.template && C.preservation(cs.expression, r.template).find(c => !c.ok);
-      out.replaceChildren(h("b", {}, `Route ${r.route}. `), r.route === "T" ? "The line reads, and every part of it is in the sentence." : !r.template ? "The rule cannot read this line." : `The line says “${!bad.sideOk ? bad.side : !bad.kOk ? NTH(bad.k) : bad.unit}”, which the sentence does not.`); };
+      out.replaceChildren(h("b", {}, `Route ${r.route}. `), r.route === "T" ? "The line is parsed, and every clause of it is in the sentence." : !r.template ? "The rule parser cannot read this line." : `The line says “${!bad.sideOk ? bad.side : !bad.kOk ? NTH(bad.k) : bad.unit}”, which the sentence does not.`); };
     inp.addEventListener("input", upd); run.addEventListener("click", () => load({ sys: "router", id: cs.id, edit: { line: inp.value } }, true)); inp.addEventListener("keydown", e => { if (e.key === "Enter") run.click(); });
     upd();
-    return h("details", { class: "try", open: cs.edited || null }, h("summary", {}, "Try to fool the check"), h("p", { class: "small muted" }, "Change a word in the line, for example another number or side, and see whether the check notices."), h("div", { class: "try-row" }, inp, run), out);
+    return tool("Try to fool the check", "Change a word in the line, for example another number or side, and see whether the check notices.", h("div", { class: "try-row" }, inp, run), out);
   }
-  async function load(spec, autoplay) {
+  async function load(spec, autoplay, stay) {
     pause(); root.classList.add("loading");
     try {
-      const cs = spec.sys === "guard" ? await loadGuard(spec.split, spec.index) : await loadRouter(spec.id, spec.edit);
-      cs.film = film; P.cs = cs; P.steps = cs.sys === "guard" ? guardSteps(cs) : routerSteps(cs);
-      if (opts.durs) P.steps.forEach(s => { if (opts.durs[s.id]) s.dur = opts.durs[s.id]; });
+      const cs = spec.sys === "guard" ? await loadGuard(spec.split, spec.index, spec.edit) : await loadRouter(spec.id, spec.edit);
+      if (!P.cs || P.cs.id !== cs.id || cs.custom) P.guess = null;
+      cs.film = film; cs.guess = P.guess; P.cs = cs; P.steps = steps(cs);
+      if (opts.durs) P.steps.forEach(s => { if (opts.durs[s.id]) s.dur = opts.durs[s.id]; s.map = (opts.maps || {})[s.id] || 0; }); if (opts.outro) P.steps.forEach((s, i) => (s.shut = i === P.steps.length - 1 ? opts.outro : P.steps[i + 1].map ? .42 : 0));
       P.total = P.steps.reduce((a, s) => a + s.dur, 0); P.cur = -1; P.T = 0;
       drawBoard(cs.sys); drawStage(cs);
-      if (!film) { P.segs = P.steps.map((s, i) => h("button", { type: "button", class: "seg-b", style: `flex-grow:${s.dur}`, title: s.title, onclick: () => { const was = P.playing; pause(); seek(was ? startOf(i) : endOf(i)); if (was) play(); } }, h("i"), h("span", {}, s.title.split(":")[0]))); P.tl.replaceChildren(...P.segs); }
-      P.fresh = !film; render(film ? 0 : P.steps[0].dur * .999); ui(); if (P.onload) P.onload(cs);
-      if (autoplay && !E.reduced) play(); else if (autoplay) seek(endOf(0));
+      P.steps.forEach(s => Object.entries(s.sym || {}).forEach(([e, t]) => (P.R.edges[e].sym = t)));
+      if (!film) { P.tl.className = `sim-tl ${cs.sys}`; P.segs = P.steps.map((s, i) => { const t = s.short || s.title, long = Array.isArray(s.title) ? "Corrected B0 fallback" : s.title; return h("button", { type: "button", class: `seg-b ${s.node === "api" ? "api" : `c${s.n}`}`, style: `flex-grow:${s.dur}`, title: long, "aria-label": s.node === "api" ? long : `Block ${s.n}, ${long}`, onclick: () => { const was = P.playing; pause(); seek(was ? startOf(i) : endOf(i)); if (was) play(); } }, h("i"), h("span", {}, s.node === "api" ? null : h("b", {}, `${s.n} `), t)); }); P.tl.replaceChildren(...P.segs); }
+      const j = stay ? P.steps.findIndex(s => s.id === stay) : -1;
+      if (j >= 0) seek(endOf(j)); else { P.fresh = !film; render(film ? 0 : P.steps[0].dur * .999); if (!film) A.idle(P.R); ui(); }
+      if (P.onload) P.onload(cs);
+      if (j < 0) { if (autoplay && !E.reduced) play(); else if (autoplay) seek(endOf(0)); }
     } finally { root.classList.remove("loading"); }
   }
   const setMode = m => { P.mode = m; if (P.cur >= 0) say.textContent = m === "tech" ? P.steps[P.cur].tech : P.steps[P.cur].plain; };
-  return { P, load, play, pause, seek, render, setMode, startOf, endOf, fit };
+  return { P, load, play, pause, seek, render, setMode, startOf, endOf, fit, body, board, title };
+}
+
+/* ------------------------------------------------------------------ the whole test set on the same figure */
+function flowView(flow, open) {
+  const { h, f2 } = E, el = h("div", { class: "flow", hidden: true }), head = h("div", { class: "flow-c" }), boardBox = h("div", { class: "sim-board" }), under = h("div", { class: "flow-b" });
+  el.append(head, boardBox, under);
+  const pc = (n, N) => `${f2(100 * n / N, 1)}%`, n0 = n => n.toLocaleString("en"), any = l => l[Math.floor(Math.random() * l.length)];
+  const sel = (name, opts, on) => { const s = h("select", {}, ...opts.map(([v, t]) => h("option", { value: v }, t))); s.addEventListener("change", () => on(s.value)); return h("label", { class: "flow-s" }, h("span", {}, name), s); };
+  const draw = (sys, t) => { const R = A.drawArch(sys, { label: "The architecture with the number of test questions on each arrow" }); boardBox.className = `sim-board ${sys}`; boardBox.replaceChildren(h("div", { class: "sch-wrap" }, R.svg)); A.measure(R); A.traffic(R, t); };
+  function guard(id) {
+    const c = flow.guard.find(x => x.id === id), g = k => Object.entries(c.paths).filter(([p]) => p.startsWith(k + ":")).reduce((a, [, v]) => a + v, 0), pick = f => Object.keys(c.paths).filter(f), sum = ks => ks.reduce((a, k) => a + c.paths[k], 0), rows = ks => ks.flatMap(k => c.rows[k]);
+    const G1 = g("G1"), G4 = g("G4"), PT = g("PT"), keep = g("keep"), rej = G1 + G4 + PT, N = c.n;
+    draw("guard", { total: N, edges: { q: N, P: N, z1: N, z2: N, pt: N, z3: N - G1, r: N - G1, a: keep, g1f: G1, g4f: G4 + PT, b0: rej }, values: { g1: `${n0(G1)} fail`, chk: `${n0(G4 + PT)} fail`, b0: n0(rej), out: `${f2(c.acc.both)}%`, spec: c.level }, bad: [] });
+    const out = [["keep", "Kept, and right", pick(k => /^keep:1/.test(k)), "t"], ["miss", "Kept, but wrong: every check passed", pick(k => /^keep:0/.test(k)), "bad"], ["fix", "Rejected, and corrected by the detector", pick(k => /^(G1|G4|PT):01/.test(k)), "t"], ["same", "Rejected although right, still right", pick(k => /^(G1|G4|PT):11/.test(k)), "mid"], ["lost", "Rejected although right, now wrong", pick(k => /^(G1|G4|PT):10/.test(k)), "bad"], ["none", "Rejected, wrong either way", pick(k => /^(G1|G4|PT):00/.test(k)), "mid"]];
+    const max = Math.max(...out.map(o => sum(o[2])));
+    under.replaceChildren(h("div", { class: "flow-n" }, ...[["Program without checks", c.acc.program, "p"], ["Spec-Guard", c.acc.both, "t"], ["Detector only", c.acc.b0, ""]].map(([t, v, k]) => h("div", { class: k }, h("b", { class: "num" }, `${f2(v)}%`), h("span", {}, t)))),
+      h("table", { class: "tbl flow-t" }, h("thead", {}, h("tr", {}, h("th", {}, "Where every question ends"), h("th", { class: "n" }, "Questions"), h("th", { class: "n" }, "Share"), h("th", { class: "fbar" }, ""), h("th", {}, ""))),
+        h("tbody", {}, ...out.map(([, t, ks, k]) => { const n = sum(ks), L = rows(ks); return h("tr", {}, h("td", {}, t), h("td", { class: "n" }, n0(n)), h("td", { class: "n" }, pc(n, N)), h("td", { class: "fbar" }, n ? h("i", { class: k, style: `width:${(100 * n / max).toFixed(1)}%` }) : null), h("td", {}, L.length ? h("button", { type: "button", class: "linkbtn", onclick: () => open({ sys: "guard", split: c.split, index: any(L), edit: c.cell === "c5_ds" ? null : { cell: c.cell } }) }, "Open one") : "")); }))),
+      h("p", { class: "note" }, `${n0(G1)} stopped by G1, ${n0(G4)} by G4, ${n0(PT)} more by the property test, ${n0(keep)} kept (${pc(keep, N)}). `, c.level === "C1" ? "At level C1 this code model writes a copy of the tools instead of an answer, so almost no program can run. Block 9 answers nearly everything and the score is the detector’s own; it says nothing about how much the specification adds. " : "",
+        `A question counts as right at IoU 0.5. ${c.data}, ${c.level} with ${c.coder}, ${c.exp}; the counts reproduce the archived accuracies exactly (deploy/build_sim.py).`));
+  }
+  function router(id) {
+    const c = flow.router.find(x => x.id === id), p = k => c.paths[k] || { n: 0, right: 0, part: 0, wrong: 0, f1: null }, T = p("T"), a = p("read"), b = p("stated"), N = c.n;
+    draw("router", { total: N, edges: { q: N, l: N, t: N, yes: T.n, no: a.n + b.n, zT: T.n, zP: a.n + b.n, B: N }, values: { T: pc(T.n, N), P: pc(a.n + b.n, N), parse: a.n ? `${n0(a.n)} no t` : "", check: b.n ? `${n0(b.n)} no` : "", out: `F1 ${f2(c.f1)}` } });
+    under.replaceChildren(h("table", { class: "tbl flow-t" }, h("thead", {}, h("tr", {}, ...["Path through the figure", "Questions", "Mean F1", "Exactly right, partly right, wrong", "Open one"].map((t, i) => h("th", { class: i === 1 || i === 2 ? "n" : i === 3 ? "fbar3" : "" }, t)))),
+      h("tbody", {}, ...[["T", "Route T: parsed, and every clause is in q", T], ["read", "Route P: the rule parser found no t", a], ["stated", "Route P: t says something q does not", b]].filter(x => x[2].n).map(([k, t, v]) => h("tr", {}, h("td", {}, t), h("td", { class: "n" }, n0(v.n)), h("td", { class: "n" }, f2(v.f1)),
+        h("td", { class: "fbar3" }, h("span", {}, ...[["right", "t"], ["part", "mid"], ["wrong", "bad"]].map(([q, w]) => v[q] ? h("i", { class: w, style: `flex:${v[q]}`, title: `${n0(v[q])}` }, v[q] / v.n > .07 ? n0(v[q]) : "") : null))),
+        h("td", {}, ...[["right", "right"], ["part", "partly right"], ["wrong", "wrong"]].filter(([q]) => v[q]).flatMap(([q, w], i) => [i ? ", " : "", h("button", { type: "button", class: "linkbtn", onclick: () => open({ sys: "router", id: any(c.rows[`${k}:${q}`]) }) }, w)])))))),
+      h("p", { class: "note" }, `${n0(N)} OpenRef test questions, E28. The mean F1 of ${f2(c.f1)} is the archived one, recomputed from the boxes (deploy/build_sim.py).`));
+  }
+  return { el, show(sys) {
+    if (sys === "guard") { const o = flow.guard.map(c => [c.id, `${c.data}, ${c.level} with ${c.coder}${c.cell === "c5_ds" && c.exp === "E24" ? " (registered)" : ""}`]); head.replaceChildren(sel("Test set, prompt and code model", o, guard)); guard(o[0][0]); }
+    else { const o = flow.router.map(c => [c.id, `${c.label} (${n0(c.n)})`]).sort((a, b) => (b[0] === "para") - (a[0] === "para")); head.replaceChildren(sel("Kind of question", o, router)); router(o[0][0]); }
+  } };
 }
 
 /* ------------------------------------------------------------------ the page around the player */
 export async function mountHow(root, env, params) {
   E = env;
-  const { h, $$ } = E, [cases, parity] = await Promise.all([data("cases"), data("parity").catch(() => null)]);
+  const { h, $$ } = E, [cases, parity, flow] = await Promise.all([data("cases"), data("parity").catch(() => null), data("flow")]);
   const SYS = {
-    router: { n: "A", t: "Decidable router", q: "Which one? Where counting matters.", d: "For sentences such as “the fifth peach from the top of the sixth column”. A rule decides whether plain code or a language model writes the program." },
-    guard: { n: "B", t: "Spec-Guard", q: "Can this answer be trusted?", d: "For sentences that point to one object. Checks look at the program’s answer and replace it with the detector’s when something is off." } };
-  let sys = params.get("sys") === "guard" ? "guard" : "router";
+    router: { n: "A", t: "Decidable router", q: "Which one? Where counting matters.", d: "For sentences such as “the fifth peach from the top of the sixth column”. A decidable check chooses whether plain code or a language model writes the program." },
+    guard: { n: "B", t: "Spec-Guard", q: "Can this answer be trusted?", d: "For sentences that point to one object. Checks look at the program and at its answer, and replace it with the detector’s when something is off." } };
+  let sys = params.get("sys") === "guard" ? "guard" : "router", view = params.get("view") === "all" ? "all" : "one";
   const tabs = h("div", { class: "sys", role: "tablist", "aria-label": "Architecture" }), chips = h("div", { class: "case-chips", role: "group", "aria-label": "Example questions" }), qline = h("p", { class: "sim-q" }), watch = h("p", { class: "sim-watch", hidden: true }), note = h("p", { class: "small muted sim-rule" }), own = h("div", { class: "own" });
-  const simRoot = h("div", { class: "sim" }), modeSeg = h("div", { class: "seg", role: "group", "aria-label": "Explanation" }, ...[["plain", "Plain words"], ["tech", "Technical"]].map(([v, t], i) => h("button", { type: "button", "data-v": v, "aria-pressed": String(!i), onclick: () => { pl.setMode(v); $$("button", modeSeg).forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === v))); } }, t)));
-  const err = h("div", { role: "alert" });
-  root.replaceChildren(tabs, h("div", { class: "panel sim-panel" }, h("div", { class: "sim-top" }, h("div", { class: "sim-qs" }, qline, watch, note), modeSeg), chips, err, simRoot, own), h("p", { class: "note sim-proof" }, parity ? proof(parity) : ""));
+  const simRoot = h("div", { class: "sim" }), press = (g, v) => $$("button", g).forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === v)));
+  const seg = (name, opts, cur, fn) => { const g = h("div", { class: "seg", role: "group", "aria-label": name }, ...opts.map(([v, t]) => h("button", { type: "button", "data-v": v, "aria-pressed": String(v === cur), onclick: () => { press(g, v); fn(v); } }, t))); return g; };
+  const modeSeg = seg("Explanation", [["plain", "Plain words"], ["tech", "Technical"]], "plain", v => pl.setMode(v)), viewSeg = seg("What to show", [["one", "One question"], ["all", "Whole test set"]], view, v => setView(v));
+  const err = h("div", { role: "alert" }), one = h("div", {}), FV = flowView(flow, async spec => { setView("one"); await go(spec, true); });
+  const full = h("button", { type: "button", class: "btn sm", title: "Fill the screen, for a projector" }, "Full screen"), link = h("button", { type: "button", class: "btn sm" }, "Copy link");
+  const panel = h("div", { class: "panel sim-panel" }, h("div", { class: "sim-top" }, viewSeg, h("div", { class: "sim-tools" }, modeSeg, link, full)), one, FV.el);
+  one.append(h("div", { class: "sim-qs" }, qline, watch, note), chips, err, simRoot, own);
+  root.replaceChildren(tabs, panel, h("p", { class: "note sim-proof" }, parity ? proof(parity) : ""));
+  full.addEventListener("click", () => document.fullscreenElement ? document.exitFullscreen() : panel.requestFullscreen && panel.requestFullscreen().catch(() => {}));
+  if (!document.fullscreenEnabled) full.hidden = true;
+  document.addEventListener("fullscreenchange", () => { full.textContent = document.fullscreenElement ? "Leave full screen" : "Full screen"; pl.fit(); });
+  link.addEventListener("click", async () => { try { await navigator.clipboard.writeText(location.href); link.textContent = "Copied"; } catch { link.textContent = "Copy the address bar"; } setTimeout(() => (link.textContent = "Copy link"), 1600); });
   const pl = createPlayer(simRoot, env);
-  const go = async (spec, auto, rule, tip) => {
-    err.replaceChildren();
-    try { await pl.load(spec, auto); const c = pl.P.cs; qline.replaceChildren(`“${c.expression}”`); watch.textContent = tip || ""; watch.hidden = !tip; note.textContent = c.custom ? "Your own question. Everything after the detector is computed now, in your browser." : c.edited ? "The same picture and sentence, with the line you changed." : rule ? `Real test question; ${rule}.` : "Real test question from the archived run.";
-      $$("button[data-k]", chips).forEach(b => b.setAttribute("aria-pressed", String(b.dataset.k === c.id && !c.custom && !c.edited))); ownForm(c);
-      history.replaceState(null, "", c.custom || c.edited ? "#how" : `#how?sys=${c.sys}&row=${encodeURIComponent(c.id)}`);
-    } catch (e) { err.replaceChildren(h("p", { class: "notice err" }, `This example could not be loaded: ${e.message}`)); }
+  function setView(v) { view = v; press(viewSeg, v); one.hidden = v === "all"; FV.el.hidden = v !== "all"; modeSeg.hidden = v === "all"; if (v === "all") { pl.pause(); FV.show(sys); history.replaceState(null, "", `#how?sys=${sys}&view=all`); } else if (pl.P.cs) address(pl.P.cs); }
+  const address = c => history.replaceState(null, "", c.custom || c.edited || (c.cell && c.cell !== "c5_ds") ? "#how" : `#how?sys=${c.sys}&row=${encodeURIComponent(c.id)}`);
+  pl.P.onload = c => {
+    const known = (c.sys === "guard" ? cases.guard.map(x => ({ ...x, k: `${x.split}:${x.index}` })) : cases.router.map(x => ({ ...x, k: x.id }))).find(x => x.k === c.id), plain = !c.custom && !c.edited && (!c.cell || c.cell === "c5_ds");
+    qline.replaceChildren(`“${c.expression}”`); const tip = plain && known ? known.watch : ""; watch.textContent = tip; watch.hidden = !tip;
+    note.textContent = c.custom ? "Your own question. Everything after the detector is computed now, in your browser." : c.fault ? "The same question, with the program you damaged." : c.tau ? `The same question, with the detector threshold at ${c.tau.toFixed(2)} instead of 0.40. A what-if, not a reported result.` : c.edited ? "The same picture and sentence, with the line you changed." : c.cell && c.cell !== "c5_ds" ? `The same question, with prompt ${c.level} and ${CODER[c.coder]}; archived run.` : known ? `Real test question; ${known.rule}.` : "Real test question from the archived run.";
+    $$("button[data-k]", chips).forEach(b => b.setAttribute("aria-pressed", String(b.dataset.k === c.id && plain))); ownForm(c); if (view === "one") address(c);
   };
+  const go = async (spec, auto) => { err.replaceChildren(); try { await pl.load(spec, auto); } catch (e) { err.replaceChildren(h("p", { class: "notice err" }, `This example could not be loaded: ${e.message}`)); } };
   const toSpec = (s, id) => s === "guard" ? { sys: s, split: id.split(":")[0], index: +id.split(":")[1] } : { sys: s, id };
   async function random(kind) {
     const s = sys, u = s === "router" ? `/api/rows?${kind}&limit=1&offset=` : `/api/refcoco/rows?${kind}&limit=1&offset=`;
@@ -504,15 +565,16 @@ export async function mountHow(root, env, params) {
     const kinds = s === "router" ? [["category=ordinal", "a counting question"], ["category=multi", "an “every …” question"], ["category=single", "a single object"], ["category=ordinal&outcome=router_wrong", "one it gets wrong"]]
       : [["split=refcoco_testB&outcome=all", "any RefCOCO question"], ["split=refcoco_testB&outcome=sg_routed", "one that falls back"], ["split=refcoco_testB&outcome=sg_right_program_wrong", "one the checks rescue"], ["split=refcocop_testB&outcome=all", "any RefCOCO+ question"]];
     const sel = h("select", { "aria-label": "Kind of random question" }, ...kinds.map(([v, t]) => h("option", { value: v }, t)));
-    chips.replaceChildren(...list.map(c => h("button", { type: "button", class: "cc", "data-k": c.k, title: c.rule, onclick: () => go(toSpec(s, c.k), true, c.rule, c.watch) }, c.label)), h("span", { class: "rnd" }, h("button", { type: "button", class: "cc rndb", onclick: () => random(sel.value).catch(e => err.replaceChildren(h("p", { class: "notice err" }, e.message))) }, "Random:"), sel));
-    const first = id && list.find(c => c.k === id); const ex = id ? first : list[0]; go(toSpec(s, id || list[0].k), false, ex && ex.rule, ex && ex.watch);
+    chips.replaceChildren(...list.map(c => h("button", { type: "button", class: "cc", "data-k": c.k, title: c.rule, onclick: () => go(toSpec(s, c.k), true) }, c.label)), h("span", { class: "rnd" }, h("button", { type: "button", class: "cc rndb", onclick: () => random(sel.value).catch(e => err.replaceChildren(h("p", { class: "notice err" }, e.message))) }, "Random:"), sel));
+    if (view === "all" && !id) { FV.show(s); history.replaceState(null, "", `#how?sys=${s}&view=all`); }
+    return go(toSpec(s, id || list[0].k), false);
   }
   tabs.append(...Object.entries(SYS).map(([k, s]) => h("button", { type: "button", role: "tab", "data-v": k, "aria-selected": "false", onclick: () => setSys(k) }, h("span", { class: "sys-n" }, s.n), h("span", {}, h("b", {}, s.t), h("em", {}, s.q), h("small", {}, s.d)))));
 
   function ownForm(c) {
-    if (c.sys !== "router" || !c.det || !c.det.b.length) { own.replaceChildren(); own.hidden = true; return; }
-    own.hidden = false; const oid = `${base(c.id)} ${c.det.t}`; if (own._id === oid) return; own._id = oid;
-    const noun = c.det.t, rows = C.groupLines(c.det.b, "top").length, cols = C.groupLines(c.det.b, "left").length, opt = (v, t, s) => h("option", { value: v, selected: s }, t || v);
+    if (c.sys !== "router" || !c.full || !c.full.b.length) { own.replaceChildren(); own.hidden = true; return; }
+    own.hidden = false; const oid = `${base(c.id)} ${c.full.t}`; if (own._id === oid) return; own._id = oid;
+    const noun = c.full.t, rows = C.groupLines(c.full.b, "top").length, cols = C.groupLines(c.full.b, "left").length, opt = (v, t, s) => h("option", { value: v, selected: s }, t || v);
     const nth = (max, s) => h("select", { "aria-label": "Number" }, ...C.ORDINALS.slice(0, Math.max(5, Math.min(20, max))).map((o, i) => opt(o, o, i + 1 === s)));
     const k2 = nth(Math.max(rows, cols, 8), 2), s2 = h("select", { "aria-label": "Count from" }), unit = h("select", { "aria-label": "Row or column" }, opt("row", "within a row:", true), opt("column", "within a column:"), opt("", "in the whole picture")), k1 = nth(Math.max(rows, cols), 1), s1 = h("select", { "aria-label": "Rows or columns counted from" }), tail = h("span", {}), say = h("p", { class: "line" });
     const sync = () => { const u = unit.value, o2 = u === "row" ? ["left", "right"] : u === "column" ? ["top", "bottom"] : C.SIDES, o1 = u === "row" ? ["top", "bottom"] : ["left", "right"], a = s2.value, b = s1.value;
@@ -521,15 +583,15 @@ export async function mountHow(root, env, params) {
     const upd = () => say.replaceChildren(...marked(q().line, noun));
     [k1, k2, s1, s2].forEach(x => x.addEventListener("change", upd)); unit.addEventListener("change", sync);
     const uw = h("span", {}); tail.append(" the ", k1, " ", uw, " from the ", s1);
-    own.replaceChildren(h("h3", {}, "Ask your own counting question about this picture"), h("p", { class: "small muted" }, `The detector found ${plural(c.det.b.length, noun)} here, in ${plural(rows, "row")} and ${plural(cols, "column")} by the same rule. Pick any of them; the program is written and run in your browser.`),
+    own.replaceChildren(h("h3", {}, "Ask your own counting question about this picture"), h("p", { class: "small muted" }, `The detector found ${plural(c.full.b.length, noun)} here, in ${plural(rows, "row")} and ${plural(cols, "column")} by the same rule. Pick any of them; the program is written and run in your browser.`),
       h("form", { class: "own-f", onsubmit: e => { e.preventDefault(); go({ sys: "router", id: c.id, edit: { custom: true, ...q() } }, true); simRoot.scrollIntoView({ block: "start", behavior: E.reduced ? "auto" : "smooth" }); } },
         h("p", {}, "The ", k2, ` ${noun} from the `, s2, " ", unit, tail), h("div", { class: "own-r" }, say, h("button", { type: "submit", class: "btn primary" }, "Run my question"))));
     sync();
   }
-  const want = params.get("row"); setSys(sys, want || null);
-  return { pl, open: p => { const s = p.get("sys") === "guard" ? "guard" : "router", r = p.get("row"); if (r && (!pl.P.cs || pl.P.cs.id !== r)) setSys(s, r); else if (s !== sys && p.get("sys")) setSys(s); }, stop: () => pl.pause() };
+  const want = params.get("row"); if (view === "all") setView("all"); setSys(sys, want || null);
+  return { pl, stop: () => pl.pause(), open: p => { const s = p.get("sys") === "guard" ? "guard" : "router", r = p.get("row"), v = p.get("view"); if (r) { if (view === "all") setView("one"); if (!pl.P.cs || pl.P.cs.id !== r) setSys(s, r); } else if (p.get("sys")) { if (s !== sys) setSys(s); if (v === "all" && view !== "all") setView("all"); } } };
 }
 function proof(p) {
-  const n = x => x.toLocaleString("en"), a = p.router, b = p.spec_guard;
-  return `Is this the real system? The blocks marked “computed” run the same rules as the experiments, rewritten for the browser and checked against the archived runs: ${n(a.route)} of ${n(a.rows)} routes, ${n(a.programs_equal)} of ${n(a.programs)} template programs, ${n(a.answers_exact)} of ${n(a.answers)} answers whose detections are stored, and ${n(b.cells_reproduced)} of ${n(b.cells)} Spec-Guard accuracies over ${n(b.rows)} rows are identical (deploy/check_sim.mjs). The blocks marked “model output” replay what the models answered in those runs.`;
+  const n = x => x.toLocaleString("en"), a = p.router, b = p.spec_guard, c = p.figure_order;
+  return `Is this the real system? The diagram is the architecture figure of the dissertation, and the checks run in its order: on all ${n(c.rows)} archived questions of Spec-Guard each one ends where the archived run ended. The blocks marked “computed” run the same rules as the experiments, rewritten for the browser: ${n(a.route)} of ${n(a.rows)} routes, ${n(a.programs_equal)} of ${n(a.programs)} template programs, ${n(a.answers_exact)} of ${n(a.answers)} answers whose detections are stored, and ${n(b.cells_reproduced)} of ${n(b.cells)} Spec-Guard accuracies are identical (deploy/check_sim.mjs). The blocks marked “model output” replay what the models answered in those runs.`;
 }

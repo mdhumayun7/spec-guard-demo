@@ -6,69 +6,84 @@
    "file": "router.mp4",
    "poster": "router.jpg",
    "title": "A. The decidable router",
-   "about": "A counting question that plain code can answer, then a rewrite that goes wrong and is caught.",
-   "seconds": 150,
-   "mb": 6.6,
+   "about": "The seven blocks, a counting question that takes route T, a question the check sends to route P, and the whole test set.",
+   "seconds": 197,
+   "mb": 16.4,
    "chapters": [
     {
      "t": 0.0,
      "title": "Introduction",
-     "text": "This is the decidable router, one of the two systems in Spec-Guard. We follow real test questions through every block."
+     "text": "This is the decidable router, one of the two systems of this work. It is made for questions where counting matters."
     },
     {
-     "t": 8.77,
-     "title": "Input",
-     "text": "The input is a picture and a sentence: the fifth peach from the top of the sixth column from the left."
+     "t": 8.43,
+     "title": "The architecture",
+     "text": "It has seven numbered blocks: from the question, through a check in the middle, to one of two routes, and the answer. The frozen perception API is shared. It is a set of tools, not a step. Black arrows carry text and code. Blue arrows carry the picture and the running program. Orange is the way out when the check says no."
     },
     {
-     "t": 16.13,
-     "title": "Normaliser",
-     "text": "First, a language model rewrites the sentence into one fixed pattern. It only rewords. It never sees the picture."
+     "t": 29.64,
+     "title": "1. Query input",
+     "text": "One. The query input is a picture and a sentence: the fifth peach from the top of the sixth column from the left."
     },
     {
-     "t": 25.05,
-     "title": "Route check",
-     "text": "Then two tests, each with a plain yes or no. Can a rule read the line? And does the line say only what the sentence said? Side, number, column: every part is there. The question takes route T."
+     "t": 37.8,
+     "title": "2. Normaliser",
+     "text": "Two. The normaliser, a language model, rewrites the sentence into one fixed pattern. It only rewords. It never sees the picture."
     },
     {
-     "t": 38.49,
-     "title": "Template program",
-     "text": "On route T, ordinary code fills in the program. No language model is involved, so the same line always gives the same program."
+     "t": 47.33,
+     "title": "3. Rule parser",
+     "text": "Three. A rule parser reads that line and takes out its parts: what to count, from which side, and how far."
     },
     {
-     "t": 48.25,
+     "t": 54.8,
+     "title": "4. Decidable check",
+     "text": "Four. The decidable check asks two things. Was the line parsed? And is every part of it in the sentence? Side, number, column: all there. The answer is yes."
+    },
+    {
+     "t": 65.31,
+     "title": "5. Route T",
+     "text": "Five. On route T, ordinary code fills in the program. No language model is involved, so the same line always gives the same program."
+    },
+    {
+     "t": 75.2,
      "title": "find()",
-     "text": "The program runs in a closed sandbox. find(“peach”) goes to the detector, SAM 3, and 30 boxes come back."
+     "text": "The program calls the perception API. find(“peach”) goes to the detector, SAM 3, and 30 boxes come back."
     },
     {
-     "t": 56.95,
+     "t": 83.58,
      "title": "group_lines()",
      "text": "group_lines sorts the boxes by position. A clear gap starts a new column. Six columns, and the sixth is kept."
     },
     {
-     "t": 65.72,
+     "t": 91.85,
      "title": "order_from()",
      "text": "order_from counts that column from the top: one, two, three, four, five."
     },
     {
-     "t": 71.76,
-     "title": "Answer",
-     "text": "That box is the answer, and it matches the benchmark’s own box. On this question a generated program missed, and so did Qwen3-VL-8B, asked directly."
+     "t": 97.38,
+     "title": "7. Final answer",
+     "text": "Seven. That box is the final answer, and it matches the benchmark’s own box. On this question a generated program missed, and so did Qwen3-VL-8B, asked directly."
     },
     {
-     "t": 83.14,
-     "title": "When the rewrite goes wrong",
-     "text": "Now a question with nothing to count: white car. The language model still writes “from left, first car”. It has added a position nobody asked for. A rule can read that line, so the first test passes. The second test catches it: “left” and “first” are not in the sentence. The switch moves to route P."
+     "t": 111.85,
+     "title": "When the check says no",
+     "text": "Now a question with nothing to count: white car. The language model still writes “from left, first car”. It has added a position nobody asked for. The rule parser can read that line. But the comparison with the sentence catches it. “Left” and “first” are not there. The answer is no."
     },
     {
-     "t": 105.84,
-     "title": "Route P",
-     "text": "Here a language model writes the program instead. Two checks read its text before it runs. The sandbox runs it, and five boxes come back. Three are right and two are extra. The score is 0.75, and it is shown as it is."
+     "t": 133.27,
+     "title": "6. Route P",
+     "text": "Six. On route P, a language model writes the program, from the original sentence. The program runs, and five boxes come back. Three are right and two are extra. The score is 0.75, and it is shown as it is."
     },
     {
-     "t": 126.54,
+     "t": 153.22,
+     "title": "The whole test set",
+     "text": "Here is the whole test set of counting questions in new wording, on the same figure. 768 questions come in. 758 take route T, and 10 take route P."
+    },
+    {
+     "t": 168.11,
      "title": "Result",
-     "text": "On counting questions in new wording, the router scores 74.61. Generated programs alone score 54.17, and Qwen3-VL-8B 41.93. On sentences that name one object, Qwen3-VL-8B stays ahead. You can run every block yourself on the project page."
+     "text": "The router scores 74.61. Generated programs alone score 54.17, and Qwen3-VL-8B 41.93. This lead belongs to the benchmark’s wording. On counting sentences written by people, the router reaches 41.08, and the detector alone 45.86. You can run every block yourself on the project page."
     }
    ]
   },
@@ -77,9 +92,9 @@
    "file": "guard.mp4",
    "poster": "guard.jpg",
    "title": "B. Spec-Guard",
-   "about": "A wrong answer that the checks reject, then a right one that they keep.",
-   "seconds": 136,
-   "mb": 6.1,
+   "about": "The nine blocks, a wrong answer that is caught, a right one that is kept, a broken program that never runs, and the whole test set.",
+   "seconds": 223,
+   "mb": 24.6,
    "chapters": [
     {
      "t": 0.0,
@@ -88,53 +103,78 @@
     },
     {
      "t": 7.6,
-     "title": "Input",
-     "text": "A street at dusk, and a sentence: black van in front of cab."
+     "title": "The architecture",
+     "text": "It has nine numbered blocks: from the question, through the prompt, the program and its checks, to the answer, with a fallback below. The frozen perception API is shared. It is a set of tools, not a step. Black arrows carry text and code. Blue arrows carry the picture. Orange is the way out when a check fails."
     },
     {
-     "t": 12.74,
-     "title": "Program writer",
-     "text": "A language model writes a program. It cannot see the picture. Look at the condition near the end: it looks for a cab in front of the van. The sentence asks for the reverse."
+     "t": 28.62,
+     "title": "1. Query input",
+     "text": "One. The query input: a street at dusk, and a sentence, black van in front of cab."
     },
     {
-     "t": 24.55,
-     "title": "Sandbox",
-     "text": "The sandbox runs it. The detector finds one black van and one cab, and the program compares their depths. It returns the cab. No error, no warning, just the wrong answer."
+     "t": 35.08,
+     "title": "2. Prompt specification",
+     "text": "Two. The sentence joins a fixed instruction text, the prompt specification. It lists the tools and the rules for using them, in eight levels. This run uses level C5."
     },
     {
-     "t": 37.0,
-     "title": "Check 1: whole image",
-     "text": "Now the checks. The first compares four numbers: did the program hand back the whole picture? It did not, so this check passes."
+     "t": 47.27,
+     "title": "3. Frozen code LLM",
+     "text": "Three. A frozen language model for code reads it and writes a program. It never sees the picture."
     },
     {
-     "t": 46.05,
-     "title": "Check 2: property test",
-     "text": "The second is a short test, written from the sentence alone. It looks only inside the returned region and asks: is there a van? None is found, so the test fails."
+     "t": 54.33,
+     "title": "4. Program",
+     "text": "Four. This is the program. Look at the marked condition: it looks for a cab in front of the van. The sentence asks for the reverse."
     },
     {
-     "t": 57.59,
-     "title": "Decision",
-     "text": "One objection is enough. The program’s answer is dropped."
+     "t": 63.51,
+     "title": "5. Static check",
+     "text": "Five. The static check reads the program as text. It parses, it has the right name, and it can return a region. So it may run."
     },
     {
-     "t": 62.74,
-     "title": "Detector only",
-     "text": "Instead, the detector gets the whole sentence, and its most confident box is used."
+     "t": 72.96,
+     "title": "6. Restricted run",
+     "text": "Six. The restricted run. The picture comes in, and the perception API answers the calls. One black van, one cab. The program compares their depths and returns the cab. No error, no warning, just the wrong answer."
     },
     {
-     "t": 69.32,
-     "title": "Answer",
-     "text": "That is the van. The overlap with the benchmark’s box goes from 0.22 to 0.97."
+     "t": 88.04,
+     "title": "7. Result checks: G4",
+     "text": "Seven. The result checks. The first, G4, asks: did the program hand back the whole picture? It did not, so it passes."
     },
     {
-     "t": 77.89,
-     "title": "A good answer is kept",
-     "text": "The same picture with another sentence: taxi. The new program looks for a taxi and returns the first one. It runs, and returns one region. That region is not the whole picture. And the test does find a taxi inside it. Both checks pass. Nothing objects. So the program’s answer is kept, and the program is its explanation. The answer is right."
+     "t": 97.2,
+     "title": "7. Result checks: property test",
+     "text": "The second is a property test, written from the sentence alone. It looks only inside the returned region and asks: is there a van? None is found, so the test fails."
     },
     {
-     "t": 111.87,
+     "t": 108.32,
+     "title": "9. Corrected B0 fallback",
+     "text": "One failure is enough. The orange arrow leads to block nine. The detector gets the whole sentence, and its most confident box is used."
+    },
+    {
+     "t": 117.7,
+     "title": "8. Final answer",
+     "text": "Eight. The final answer is the van. The overlap with the benchmark’s box goes from 0.22 to 0.97."
+    },
+    {
+     "t": 129.8,
+     "title": "When every check passes",
+     "text": "The same picture with another sentence: taxi.   The new program looks for a taxi and returns the first one.  It runs, and returns one region.  This time the test does find a taxi inside it. Every check passes. So the program’s answer is kept, and the program is its explanation."
+    },
+    {
+     "t": 159.88,
+     "title": "When the program is broken",
+     "text": "And if the program itself is broken? We remove one bracket from it.    The static check cannot parse the text, so the program never runs. The question goes straight to block nine, and the detector answers. The system still gives an answer, and the record says what happened."
+    },
+    {
+     "t": 185.94,
+     "title": "The whole test set",
+     "text": "Here is a whole test split on the same figure. It was kept untouched until the end. Of 5,095 questions, 2,053 answers are kept, and 3,042 go to the detector."
+    },
+    {
+     "t": 201.8,
      "title": "Result",
-     "text": "On a test split kept untouched until the end, programs alone are right on 48.62 percent of the questions. With the checks it is 64.61. The detector alone reaches 67.85. The checks repair most of the loss, not all of it. You can run every block yourself on the project page."
+     "text": "Programs alone are right on 48.62 percent of the questions. With the checks it is 64.61. The detector alone reaches 67.85. The checks repair most of the loss, not all of it. You can run every block yourself on the project page."
     }
    ]
   }

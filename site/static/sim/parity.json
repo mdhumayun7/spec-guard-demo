@@ -13,6 +13,8 @@
   "answers": 938,
   "answers_equal": 938,
   "answers_exact": 938,
+  "f1_equal": 2449,
+  "f1_rows": 2449,
   "no_detections_archived": 14,
   "differ": []
  },
@@ -71,5 +73,28 @@
     "archived": 49.54
    }
   ]
+ },
+ "figure_order": {
+  "rows": 41335,
+  "cells": 8,
+  "passed": true
+ },
+ "break_program": {
+  "rows": 5095,
+  "fires": {
+   "paren": {
+    "fires": 5095,
+    "reason_as_shown": 5095
+   },
+   "name": {
+    "fires": 5095,
+    "reason_as_shown": 5090
+   },
+   "word": {
+    "fires": 5095,
+    "reason_as_shown": 5090
+   }
+  },
+  "passed": true
  }
 }

@@ -3,6 +3,7 @@
 // record of a live run (deploy/pipeline.py).
 
 import { $, $$, NS, reduced, h, esc, f2, sg, pct, STATIC, sget, normq, selKey, api, rcImg, orImg, pyHtml } from "./ui.js";
+import { strip } from "./arch.js";
 
 const S = { health: null, version: null, summary: null, examples: [], inited: {} };
 
@@ -55,50 +56,19 @@ function codeBlock(title, src, note) {
   return h("div", {}, h("div", { class: "code-head" }, h("div", {}, h("h3", {}, title), note ? h("div", { class: "small muted" }, note) : null), btn), pre);
 }
 
-/* ------------------------------------------------------------------ route rail (signature element) */
-// state: {route: "T"|"P"|null, busy, guard: "ok"|"warn"|null, animate}
-function rail(state = {}) {
-  const { route = null, busy = false, guard = null, animate = false } = state;
-  const s = h("svg", { class: "rail", viewBox: "0 0 760 166", role: "img",
-    "aria-label": route ? `Pipeline: route ${route} was taken` : "Pipeline: normaliser, route, template program or program writer, execution, Spec-Guard" });
-  const P = {
-    a: "M92 83 H112", b: "M224 83 H252",
-    t: "M258 83 C 274 83, 272 32, 290 32", p: "M258 83 C 274 83, 272 134, 290 134",
-    t2: "M470 32 C 488 32, 486 83, 504 83", p2: "M470 134 C 488 134, 486 83, 504 83",
-    c: "M628 83 H642"
-  };
-  const cls = k => {
-    if (!route) return "trk";
-    if (k[0] === "t") return route === "T" ? "trk on-t" : "trk dim";
-    if (k[0] === "p") return route === "P" ? "trk on-p" : "trk dim";
-    return "trk on";
-  };
-  for (const [k, d] of Object.entries(P)) s.append(h("path", { d, class: cls(k) }));
-  const node = (x, y, w, t1, t2, c) => h("g", { class: `node ${c}` },
-    h("rect", { x, y, width: w, height: 52, rx: 8 }),
-    h("text", { x: x + 11, y: y + 22 }, t1), h("text", { x: x + 11, y: y + 40, class: "s" }, t2));
-  const on = route ? "on" : "";
-  s.append(node(0, 57, 92, "Input", "image, text", on));
-  s.append(node(112, 57, 112, "Normaliser", "template line", (busy ? "busy " : "") + on));
-  s.append(node(290, 6, 180, "Template program", "no language model", route === "T" ? "t on" : route ? "dim" : ""));
-  s.append(node(290, 108, 180, "Program writer", "Qwen2.5-Coder-7B", route === "P" ? "p on" : route ? "dim" : ""));
-  s.append(node(504, 57, 124, "Execution", "sandbox, SAM 3", on));
-  s.append(node(642, 57, 118, "Spec-Guard", guard === "warn" ? "a check fired" : guard === "ok" ? "checks pass" : "checks, answer",
-    guard === "warn" ? "warn" : guard === "ok" ? "ok" : ""));
-  const ang = route === "T" ? -40 : route === "P" ? 40 : 0;
-  const col = route === "T" ? "var(--t)" : route === "P" ? "var(--p)" : "var(--ink)";
-  s.append(h("g", { style: `transform-origin:252px 83px;transform:rotate(${ang}deg);transition:transform .55s cubic-bezier(.3,1.4,.5,1)` },
-    h("line", { x1: 252, y1: 83, x2: 272, y2: 83, style: `stroke:${col};stroke-width:3.5;stroke-linecap:round` })));
-  s.append(h("circle", { cx: 252, cy: 83, r: 6.5, class: "sw" }));
-  s.append(h("text", { x: 252, y: 64, "text-anchor": "middle", class: "rl" }, route ? `route ${route}` : "route"));
-  if (animate && route && !reduced) {
-    const lane = route === "T" ? ["a", "b", "t", "t2", "c"] : ["a", "b", "p", "p2", "c"];
-    const full = lane.map((k, i) => i ? P[k].replace(/^M/, "L") : P[k]).join(" ");
-    const id = "rp" + Math.random().toString(36).slice(2, 8);
-    s.append(h("path", { d: full, id, fill: "none", stroke: "none" }));
-    s.append(h("circle", { r: 5.5, class: "puck" }, h("animateMotion", { dur: "1.5s", fill: "freeze", calcMode: "spline", keyTimes: "0;1", keySplines: ".4 0 .2 1" }, h("mpath", { href: "#" + id }))));
-  }
-  return h("div", { class: "railwrap" }, s);
+/* ------------------------------------------------------------------ the numbered blocks of the two figures, for one run */
+// r: a live or recorded run, an archived row with the same fields, or nothing (idle or running)
+function railRouter(r, busy) {
+  if (!r) return strip(h, "router", busy ? Object.fromEntries(["in", "norm", "parse", "check"].map(k => [k, "busy"])) : {});
+  const T = r.route === "T", n = (r.program || "").trim().split("\n").length, k = (r.answer_boxes || r.router_boxes || []).length;
+  return strip(h, "router", { in: "on", norm: "on", parse: r.template === null ? "bad" : "on", check: T ? "on" : "bad", T: T ? "on" : "off", P: T ? "off" : "on", api: "on", out: "on" },
+    { check: T ? "yes" : "no", [r.route]: `${n} lines`, api: r.trace ? `${r.trace.length} call${r.trace.length === 1 ? "" : "s"}` : "", out: k ? `${k} box${k === 1 ? "" : "es"}` : "empty" });
+}
+function railGuard(r, busy) {
+  if (!r) return strip(h, "guard", busy ? Object.fromEntries(["in", "spec", "llm"].map(k => [k, "busy"])) : {});
+  const g1 = r.spec_guard["G1 output contract"], f1 = g1 && g1.fires, bad = r.routed ? "bad" : "on";
+  return strip(h, "guard", { in: "on", spec: "on", llm: "on", prog: "on", g1: f1 ? "bad" : "on", run: f1 ? "off" : "on", chk: f1 ? "off" : bad, b0: r.routed ? "on" : "off", out: "on" },
+    { spec: r.condition.toUpperCase(), llm: S.version.coders[r.writer], g1: g1 ? (f1 ? "fails" : "passes") : "", chk: f1 ? "" : r.routed ? "a check fails" : "both pass", out: r.routed ? "from the detector" : "from the program" });
 }
 
 /* ------------------------------------------------------------------ image stage with box layers */
@@ -227,6 +197,7 @@ async function route() {
 async function initOverview() {
   if (S.inited.overview) return;
   S.inited.overview = true;
+  overviewRun().catch(() => { $("#ov-run").hidden = true; });
   const card = $("#ov-demo");
   card.append(h("p", { class: "muted small" }, "Loading an example from the test set"));
   try {
@@ -247,16 +218,34 @@ async function initOverview() {
       h("p", { class: "small muted" }, "A paraphrased ordinal expression from the OpenRef test set"),
       h("p", { class: "q" }, `“${r.expression}”`),
       h("code", { class: "line" }, r.normalised || ""),
-      rail({ route: r.route, guard: null, animate: true }),
-      stage({ W: r.width, H: r.height, src: r.has_image ? orImg(r) : null, gt: r.gt, sgBoxes: r.router_boxes, vl: r.s1_boxes }),
+      railRouter(r),
+      stage({ W: r.width, H: r.height, src: r.has_image ? orImg(r) : null, gt: r.gt, sgBoxes: r.router_boxes, vl: r.s1_boxes, labels: { sg: "Router" } }),
       h("div", { class: "scores" },
-        h("div", { class: "t" }, h("b", { class: "num" }, f2(r.f1_router)), h("span", {}, "Spec-Guard, route " + r.route)),
+        h("div", { class: "t" }, h("b", { class: "num" }, f2(r.f1_router)), h("span", {}, "Decidable router, route " + r.route)),
         h("div", { class: "p" }, h("b", { class: "num" }, f2(r.f1_c5g)), h("span", {}, "Generated program alone")),
         h("div", { class: "v" }, h("b", { class: "num" }, f2(r.f1_s1)), h("span", {}, "Qwen3-VL-8B"))),
       h("p", { class: "small muted" }, "F1 at IoU 0.5 for this row. The row was chosen by a fixed rule: the first in which the router is right and both alternatives are wrong. ",
         h("a", { href: `#explorer?row=${encodeURIComponent(r.id)}` }, "Open it in the explorer"), ", where the router’s failures are shown too.")
     );
   } catch (e) { card.textContent = e.message; }
+}
+/* The two figures with one archived question each, running in a loop while they are on screen. */
+const simEnv = () => ({ h, $, $$, f2, pyHtml, api, orImg, rcImg, reduced, summary: async () => S.summary || (S.summary = await api("/api/summary")) });
+async function overviewRun() {
+  const box = $("#ov-run"), { createPlayer } = await import(new URL("sim.js", import.meta.url));
+  const Q = { router: { sys: "router", id: "test:ordinal:00026#P4" }, guard: { sys: "guard", split: "refcoco_testB", index: 2 } }, hidden = h("div"), cap = h("div", { class: "runs-c" }), q = h("p", { class: "runs-q" }), stop = h("button", { type: "button", class: "btn sm" }, "Pause");
+  const pl = createPlayer(hidden, simEnv(), { film: true, follow: true, arrive: .42 }), seg = segCtl("System", [["router", "A. Decidable router"], ["guard", "B. Spec-Guard"]], "guard", v => pick(v));
+  box.replaceChildren(h("div", { class: "runs-h" }, q, h("div", { style: "display:flex;gap:8px" }, seg, stop)), pl.board, cap);
+  pl.board.addEventListener("click", () => { location.hash = `#how?sys=${sys}`; }); pl.board.title = "Open this run in the simulator";
+  let sys = "guard", on = false, paused = reduced, t = 0, last = 0;
+  pl.P.onstep = (i, s) => cap.replaceChildren(h("span", { class: `bdg ${s.node === "api" ? "api" : `c${s.n}`}` }, s.node === "api" ? "API" : s.n), h("p", {}, h("b", {}, s.title, ". "), s.plain), h("a", { class: "btn sm", href: `#how?sys=${sys}` }, "Open the simulator"));
+  const label = () => (stop.textContent = paused ? "Play" : "Pause");
+  async function pick(v) { sys = v; cap.className = `runs-c ${v}`; await pl.load(Q[v]); pl.P.steps.forEach(s => (s.dur = s.node === "api" || s.id === "in" ? 3 : 3.6)); pl.P.total = pl.P.steps.reduce((a, s) => a + s.dur, 0); q.textContent = `“${pl.P.cs.expression}”`; t = reduced ? pl.P.total - .01 : 0; pl.render(t); }
+  const tick = now => { if (!on || paused) return; t += Math.min(.1, (now - last) / 1000); last = now; if (t > pl.P.total + 3) t = 0; pl.render(Math.min(t, pl.P.total - .005)); requestAnimationFrame(tick); };
+  const start = () => { if (on && !paused) { last = performance.now(); requestAnimationFrame(tick); } };
+  stop.addEventListener("click", () => { paused = !paused; label(); start(); }); label();
+  await pick("guard");
+  new IntersectionObserver(es => { const was = on; on = es.at(-1).isIntersecting; if (on && !was) start(); }, { threshold: .15 }).observe(pl.board);
 }
 function renderEvidence(sum) {
   const hd = sum.headline; if (!hd) return;
@@ -282,6 +271,7 @@ function leadChart(sum) {
     ["Counting, fixed wording", "from left {sixth} column from top {fifth} peach", val("Router", "ordinal"), val("Qwen3", "ordinal"), "F1, OpenRef ordinal (E28)"],
     ["Every match", "bus", val("Router", "multi"), val("Qwen3", "multi"), "F1, OpenRef multi-target (E28)"],
     g && ["Nothing there", "an object that is not in the picture", g.router.none.exact_set, g.vlm_e.none.exact_set, "no-target accuracy, gRefCOCO testA (E30, E33); Qwen3-VL-8B was told it may answer “nothing”"],
+    P.natural && ["Counting, written by people", "lady in black fourth from left", P.natural.vlm.refcoco_testA.router, P.natural.vlm.refcoco_testA.qwen3vl, `accuracy, the ${P.natural.vlm.refcoco_testA.n} counting sentences of RefCOCO testA (E38)`],
     ["One object, OpenRef", "brown car", val("Router", "single"), val("Qwen3", "single"), "F1, OpenRef single-target (E28)"],
     adv && ["One object among look-alikes", "adversarial sentences", adv.specguard.all["acc@0.5"], adv.qwen3vl.all["acc@0.5"], "accuracy, Ref-Adv-s (E31)"],
     e23 && main && ["One object, RefCOCO", "man on right", e23.both, main.qwen3vl, "accuracy, RefCOCO testA (E23, E9)"]].filter(Boolean);
@@ -311,6 +301,7 @@ function leadChart(sum) {
     h("div", { class: "only-wide" }, svg), h("div", { class: "only-narrow" }, small),
     h("p", { class: "note" }, "Scores out of 100 on the same rows for both systems; the measure differs per line and is named when you point at it. Above the dashed line this work is ahead, below it Qwen3-VL-8B is. ",
       `On all ${sum.headline.n_all.toLocaleString("en")} OpenRef questions together the difference is ${sg(sum.headline.router_minus_s1_all.diff)} points (95% interval ${sg(sum.headline.router_minus_s1_all.ci95[0])} to ${sg(sum.headline.router_minus_s1_all.ci95[1])}). `,
+      P.natural ? `The lead on counting belongs to the wording of OpenRef: on ${P.natural.n} counting sentences written by people for RefCOCO and RefCOCOg the router is right on ${f2(P.natural.acc.router, 1)}%, below the detector alone (${f2(P.natural.acc.b0, 1)}%). ` : "",
       P.absence ? `A crashed program also says nothing; without those rows “nothing there” is ${f2(P.absence.testA.no_target_acc_errors_excluded, 1)}. ` : "", h("a", { href: "#results" }, "Intervals and every other system are on the Results page"), "."));
 }
 
@@ -435,7 +426,7 @@ async function useFile(f) {
 }
 function liveError(msg) { $("#live-err").replaceChildren(msg ? h("div", { class: "notice err" }, msg) : ""); }
 function renderLiveIdle() {
-  $("#live-rail").replaceChildren(L.mode === "openref" ? rail({}) : rail2({}));
+  $("#live-rail").replaceChildren(L.mode === "openref" ? railRouter() : railGuard());
   $("#live-body").replaceChildren(h("div", { class: "placeholder" }, h("div", {},
     h("h3", {}, "No query yet"),
     h("p", { style: "margin-top:6px" }, "Choose an example on the left, or upload an image and type an expression. The answer, the program that ran and every check will appear here."))));
@@ -459,7 +450,7 @@ async function runLive() {
   fd.append("proptest", $("#opt-pt").checked ? "true" : "false");
   const btn = $("#run"); btn.disabled = true;
   const t0 = performance.now();
-  $("#live-rail").replaceChildren(L.mode === "openref" ? rail({ busy: true }) : rail2({ busy: true }));
+  $("#live-rail").replaceChildren(L.mode === "openref" ? railRouter(null, true) : railGuard(null, true));
   const counter = h("span", { class: "num" }, "0.0 s");
   $("#live-body").replaceChildren(h("div", { class: "placeholder" }, h("div", {}, h("span", { class: "spin" }), L.replay ? " Replaying the recorded run " : " Running on the GPU ", counter)));
   L.timer = setInterval(() => (counter.textContent = ((performance.now() - t0) / 1000).toFixed(1) + " s"), 100);
@@ -541,7 +532,7 @@ function renderRun(run, animate) {
   const r = run.rec;
   if (r.mode === "refcoco") return renderRunRefcoco(run, animate);
   const fired = Object.entries(r.spec_guard).filter(([, v]) => v.fires).map(([k]) => k.split(" ")[0]);
-  $("#live-rail").replaceChildren(rail({ route: r.route, guard: fired.length ? "warn" : "ok", animate }));
+  $("#live-rail").replaceChildren(railRouter(r));
   const [W, H] = r.image_size;
   const head = h("div", { class: "result-head" },
     h("span", { class: "big" }, `${r.answer_boxes.length} ${r.answer_boxes.length === 1 ? "box" : "boxes"}`),
@@ -552,7 +543,7 @@ function renderRun(run, animate) {
     h("span", { class: "stat" }, "Total ", h("b", { class: "num" }, `${(r.total_ms / 1000).toFixed(2)} s`)),
     h("span", { class: "stat" }, "Peak GPU ", h("b", { class: "num" }, r.peak_gpu_mib ? `${r.peak_gpu_mib.toLocaleString("en")} MiB` : "n/a")));
   const st = stage({ W, H, src: run.src, gt: r.example ? r.example.gt : [], sgBoxes: r.answer_boxes, vl: r.vlm ? r.vlm.boxes : [],
-    labels: { forceVl: !!r.vlm } });
+    labels: { forceVl: !!r.vlm, sg: "Router" } });
   const tabs = [
     ["Checks", () => checksPanel(r)],
     ["Program", () => codeBlock("Program that ran", r.program, r.program_source)],
@@ -568,8 +559,8 @@ function explainOpenref(r) {
   const whole = Object.values(r.spec_guard).some(v => v.fires && /whole image/.test(v.reason));
   const g2 = r.spec_guard["G2 query preservation in find()"];
   let msg = null;
-  if (whole && empty.length) msg = `${empty.join(", ")} found nothing above the detector threshold (${S.version.tau}), so the program returned the whole image instead of an object. Spec-Guard flags this (G4). OpenRef reports the checks without acting on them; the RefCOCO single-object mode, or the fallback switch, answers with the detector’s top box instead.`;
-  else if (whole) msg = "The program returned the whole image, which Spec-Guard flags (G4). The RefCOCO single-object mode, or the fallback switch, replaces such an answer with the detector’s top box.";
+  if (whole && empty.length) msg = `${empty.join(", ")} found nothing above the detector threshold (${S.version.tau}), so the program returned the whole image instead of an object. The result check flags this (G4). OpenRef reports the checks without acting on them; the RefCOCO single-object mode, or the fallback switch, answers with the detector’s top box instead.`;
+  else if (whole) msg = "The program returned the whole image, which the result check flags (G4). The RefCOCO single-object mode, or the fallback switch, replaces such an answer with the detector’s top box.";
   else if (!r.answer_boxes.length) msg = "The program returned no box. The RefCOCO single-object mode always returns one box, falling back to the detector when a check fails.";
   if (!msg) return null;
   const again = (fn) => () => { fn(); $("#live-form").requestSubmit(); };
@@ -583,7 +574,7 @@ function explainOpenref(r) {
 function renderRunRefcoco(run, animate) {
   const r = run.rec;
   const fired = Object.entries(r.spec_guard).filter(([, v]) => v.fires).map(([k]) => k.split(" (")[0]);
-  $("#live-rail").replaceChildren(rail2({ routed: r.routed, guard: r.routed ? "warn" : "ok", animate, writer: S.version.coders[r.writer], cond: r.condition }));
+  $("#live-rail").replaceChildren(railGuard(r));
   const [W, H] = r.image_size;
   const head = h("div", { class: "result-head" },
     h("span", { class: "big" }, r.routed ? "Detector answer" : "Program answer"),
@@ -619,39 +610,6 @@ function renderRunRefcoco(run, animate) {
     ["Record", () => recordPanel(r)]
   ];
   $("#live-body").replaceChildren(h("p", { class: "qecho" }, `“${r.query}”`), head, dec, st, tabset(tabs));
-}
-function rail2(state = {}) {
-  // RefCOCO Spec-Guard: program, execution, checks, then a switch between the program's answer and the detector's.
-  const { routed = null, busy = false, guard = null, animate = false, writer = "Program writer", cond = "" } = state;
-  const s = h("svg", { class: "rail", viewBox: "0 0 760 166", role: "img",
-    "aria-label": routed === null ? "Pipeline: program, execution, checks, answer or detector fallback" : routed ? "The detector fallback was used" : "The program's answer was kept" });
-  const P = { a: "M92 83 H108", b: "M232 83 H246", c: "M354 83 H368", s1: "M500 83 H520",
-    t: "M526 83 C 540 83, 540 32, 556 32", p: "M526 83 C 540 83, 540 134, 556 134" };
-  const cls = k => routed === null ? "trk" : k === "t" ? (!routed ? "trk on-t" : "trk dim") : k === "p" ? (routed ? "trk on-p" : "trk dim") : "trk on";
-  for (const [k, d] of Object.entries(P)) s.append(h("path", { d, class: cls(k) }));
-  const node = (x, y, w, t1, t2, c) => h("g", { class: `node ${c}` }, h("rect", { x, y, width: w, height: 52, rx: 8 }),
-    h("text", { x: x + 11, y: y + 22 }, t1), h("text", { x: x + 11, y: y + 40, class: "s" }, t2));
-  const on = routed === null ? "" : "on";
-  s.append(node(0, 57, 92, "Input", "image, text", on));
-  const short = { "Qwen2.5-Coder-7B": "Qwen 7B", "DeepSeek-Coder-V2-Lite": "DeepSeek Lite", "Yi-Coder-9B": "Yi 9B" }[writer] || "code model";
-  s.append(node(108, 57, 124, "Program", cond ? `${short}, ${cond.toUpperCase()}` : "code model", (busy ? "busy " : "") + on));
-  s.append(node(246, 57, 108, "Execution", "sandbox, SAM 3", on));
-  s.append(node(368, 57, 132, "Spec-Guard", guard === "warn" ? "a check failed" : guard === "ok" ? "checks pass" : "rule, property test", guard === "warn" ? "warn" : guard === "ok" ? "ok" : ""));
-  s.append(node(556, 6, 204, "Program answer", "kept when every check passes", routed === false ? "t on" : routed ? "dim" : ""));
-  s.append(node(556, 108, 204, "Detector only (B0)", "top box for the full expression", routed ? "p on" : routed === false ? "dim" : ""));
-  const ang = routed === false ? -40 : routed ? 40 : 0;
-  const col = routed === false ? "var(--t)" : routed ? "var(--p)" : "var(--ink)";
-  s.append(h("g", { style: `transform-origin:520px 83px;transform:rotate(${ang}deg);transition:transform .55s cubic-bezier(.3,1.4,.5,1)` },
-    h("line", { x1: 520, y1: 83, x2: 540, y2: 83, style: `stroke:${col};stroke-width:3.5;stroke-linecap:round` })));
-  s.append(h("circle", { cx: 520, cy: 83, r: 6.5, class: "sw" }));
-  if (animate && routed !== null && !reduced) {
-    const lane = ["a", "b", "c", "s1", routed ? "p" : "t"];
-    const full = lane.map((k, i) => i ? P[k].replace(/^M/, "L") : P[k]).join(" ");
-    const id = "rq" + Math.random().toString(36).slice(2, 8);
-    s.append(h("path", { d: full, id, fill: "none", stroke: "none" }));
-    s.append(h("circle", { r: 5.5, class: "puck" }, h("animateMotion", { dur: "1.4s", fill: "freeze", calcMode: "spline", keyTimes: "0;1", keySplines: ".4 0 .2 1" }, h("mpath", { href: "#" + id }))));
-  }
-  return h("div", { class: "railwrap" }, s);
 }
 function tabset(tabs) {
   const bar = h("div", { class: "tabset", role: "tablist" }), panel = h("div", { class: "tabpanel", role: "tabpanel" });
@@ -773,7 +731,7 @@ function rowItem(r) {
   const b = h("button", { class: "rowi", type: "button", role: "listitem", "data-id": r.id },
     h("div", { class: "e" }, r.expression),
     h("div", { class: "m" }, h("span", {}, `${r.category}, ${r.variant}`), h("span", {}, `route ${r.route}`),
-      h("span", {}, "Spec-Guard ", h("span", { class: `mk ${r.f1_router === 1 ? "y" : "n"}` }, f2(r.f1_router))),
+      h("span", {}, "Router ", h("span", { class: `mk ${r.f1_router === 1 ? "y" : "n"}` }, f2(r.f1_router))),
       h("span", {}, "Qwen3-VL ", h("span", { class: `mk ${r.f1_s1 === 1 ? "y" : "n"}` }, f2(r.f1_s1)))));
   b.addEventListener("click", () => showRow(r.id));
   return b;
@@ -800,19 +758,20 @@ async function showRow(id) {
       tr.addEventListener("click", () => showRow(s.id));
       tr.addEventListener("keydown", e => e.key === "Enter" && showRow(s.id));
       return tr;
-    }))), h("p", { class: "note" }, "F1 of Spec-Guard / Qwen3-VL-8B for each phrasing.")) : null;
+    }))), h("p", { class: "note" }, "F1 of the router / Qwen3-VL-8B for each phrasing.")) : null;
   $("#detail").replaceChildren(
     h("p", { class: "expr" }, `“${r.expression}”`),
     h("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px" },
       h("span", { class: "tag" }, r.category), h("span", { class: "tag" }, r.variant === "P0" ? "template phrasing" : `paraphrase ${r.variant}`),
       h("span", { class: `tag ${r.route === "T" ? "t" : "p"}` }, r.route === "T" ? "Route T: template program" : "Route P: generated program"),
       h("span", { class: "tag" }, r.id)),
-    h("p", { style: "margin:-4px 0 16px" }, h("a", { class: "btn sm", href: `#how?sys=router&row=${encodeURIComponent(r.id)}` }, "Run this row in the simulator")),
+    railRouter(r),
+    h("p", { style: "margin:14px 0 16px" }, h("a", { class: "btn sm", href: `#how?sys=router&row=${encodeURIComponent(r.id)}` }, "Run this row in the simulator")),
     h("div", { class: "detail-grid" },
-      h("div", {}, stage({ W: r.width, H: r.height, src: r.has_image ? orImg(r) : null, gt: r.gt, sgBoxes: r.router_boxes, vl: r.s1_boxes })),
+      h("div", {}, stage({ W: r.width, H: r.height, src: r.has_image ? orImg(r) : null, gt: r.gt, sgBoxes: r.router_boxes, vl: r.s1_boxes, labels: { sg: "Router" } })),
       h("div", {},
         h("div", { class: "scores" },
-          h("div", { class: "t" }, h("b", { class: "num" }, f2(r.f1_router)), h("span", {}, "Spec-Guard router")),
+          h("div", { class: "t" }, h("b", { class: "num" }, f2(r.f1_router)), h("span", {}, "Decidable router")),
           h("div", { class: "p" }, h("b", { class: "num" }, f2(r.f1_c5g)), h("span", {}, "Generated program alone")),
           h("div", { class: "v" }, h("b", { class: "num" }, f2(r.f1_s1)), h("span", {}, "Qwen3-VL-8B"))),
         h("dl", { class: "kv" },
@@ -1195,45 +1154,42 @@ function published(p) {
     ...(p.grefcoco_testA.some(r => r.pr != null) ? [h("div", { style: "height:14px" }), t(["gRefCOCO testA, as published", "Precision", "No-target accuracy", "Source"], p.grefcoco_testA.filter(r => r.pr != null).map(r => h("tr", {}, h("td", {}, r.system), h("td", { class: "n" }, f2(r.pr, 1)), h("td", { class: "n" }, f2(r.n_acc, 1)), h("td", { class: "small muted" }, r.source))))] : []));
 }
 
-/* ------------------------------------------------------------------ architecture */
+/* ------------------------------------------------------------------ every block of the two figures */
+const API_D = { "SAM 3": "find() and exists(). facebook/sam3.", "SigLIP 2": "verify_property() and best_text_match(). google/siglip2-so400m-patch14-384.", "Depth Anything V2 Large": "compute_depth() and the comparisons built on it (D26).", Grouping: "group_lines() and order_from(): plain code, no model (E25).", Frozen: "None of these models was trained or changed for this work.", Code: "src/specguard/api/" };
 const ARCH_OR = [
-  { id: "in", t: "Input", s: "image and expression", d: { Role: "An image and a referring expression, up to 200 characters.", Limits: "16 megapixels, 4096 px per side (configs/deploy.yaml)." } },
-  { id: "norm", t: "Normaliser", s: "Qwen2.5-Coder-7B", cls: "p", d: { Role: "Rewrites the expression into the template line the rule parser reads, for example “from left {fifth} column from top {first} peach”.", Model: "Qwen2.5-Coder-7B-Instruct, greedy, 48 new tokens.", Prompt: "prompts/e27_normalise.prompt, frozen in E27.", Code: "scripts/e27_normalise.py" } },
-  { id: "route", t: "Decidable route", s: "parse, then query-preservation check", cls: "g", d: { Role: "Route T when the E17 parser reads the line (either clause order) and every side, index and unit in it is stated in the expression; route P otherwise.", Frozen: "E27 amendment 1 and E28 amendment 1, fixed on the dev split before the test run.", Code: "scripts/e27_rule.py, scripts/e28_route.py" } },
-  { id: "tmpl", t: "Template program", s: "deterministic, no language model", cls: "t", d: { Role: "Builds the program directly from the parse: find(noun), group_lines, order_from.", Code: "scripts/e28_route.py template_program", Why: "On ordinal expressions this removes generation errors such as transposed rows and columns (D39)." } },
-  { id: "gen", t: "Program writer", s: "Qwen2.5-Coder-7B, prompt C5-G", cls: "p", d: { Role: "Writes a Python program against the visual API with the grouping primitives.", Model: "Qwen2.5-Coder-7B-Instruct, greedy, 320 new tokens.", Prompt: "prompts/api_depth_desc_c5g.prompt, frozen in E25." } },
-  { id: "g12", t: "Spec-Guard G1, G2", s: "checks before execution", cls: "g", d: { G1: "Output contract: the program returns an image patch or a list of patches.", G2: "Query preservation: every content word of the expression reaches some find() call.", Specified: "2 November, before any check was measured.", Code: "src/specguard/guard/checks.py" } },
-  { id: "exec", t: "Sandboxed executor", s: "restricted namespace, timeout", d: { Role: "Runs the program with API functions only: no imports, no file or network access.", Timeout: "60 s in the demo, enforced by a watchdog thread.", Code: "src/specguard/api/executor.py" } },
-  { id: "sam", t: "find()", s: "SAM 3", cls: "m", d: { Model: "SAM 3 detector.", Threshold: "0.40, chosen on OpenRef dev (results/e17/selection.json).", Code: "src/specguard/api/vision_bus.py" } },
-  { id: "sig", t: "verify, match", s: "SigLIP 2", cls: "m", d: { Model: "SigLIP 2 for attribute verification and text matching.", Code: "src/specguard/api/vision_bus.py" } },
-  { id: "dep", t: "depth", s: "Depth Anything V2", cls: "m", d: { Model: "Depth Anything V2 Large (depth-anything/Depth-Anything-V2-Large-hf), the D26 revision; Depth Anything 3 was rejected before any run.", Code: "src/specguard/api/vision_bus.py" } },
-  { id: "grp", t: "group_lines, order_from", s: "grouping primitives", d: { Role: "Group detections into rows or columns and order them from a side.", Added: "E25.", Code: "src/specguard/api/grouping.py" } },
-  { id: "g4", t: "Spec-Guard G4 and answer", s: "boxes, latency, audit record", cls: "g", d: { G4: "Single-referent fallback condition: no box, or a box covering the whole image.", Fallback: "Optional: answer with the detector’s top box when a check fires (RefCOCO setting, E21 to E24). Off for OpenRef.", Record: "Every stage, every perception call, latency and peak GPU memory, downloadable as JSON." } },
-  { id: "vlm", t: "Comparison", s: "Qwen3-VL-8B", cls: "m", d: { Role: "Answers the same image and expression directly, for comparison.", Model: "Qwen3-VL-8B-Instruct with the frozen S1 prompt and parser (E17).", Code: "scripts/openref_qwen3vl.py" } }
+  { n: 1, t: "Query input", s: "sentence q and picture I", d: { Role: "A referring expression of up to 200 characters and an image.", Limits: "16 megapixels, 4096 px per side (configs/deploy.yaml)." } },
+  { n: 2, t: "Normaliser", s: "q to the fixed-form line ℓ", d: { Role: "Rewrites the sentence into the line the rule parser reads, for example “from left {sixth} column from top {fifth} peach”.", Model: "Qwen2.5-Coder-7B-Instruct, greedy, 48 new tokens.", Prompt: "prompts/e27_normalise.prompt, frozen in E27.", Code: "scripts/e27_normalise.py" } },
+  { n: 3, t: "Rule parser", s: "ℓ to the template t", d: { Role: "Reads one or two clauses, in either order, and the object. No model.", Frozen: "The E17 parser with amendment 1 of E27.", Code: "scripts/ordinal_template.py, scripts/e27_rule.py" } },
+  { n: 4, t: "Decidable check", s: "is t parsed, and is every clause of it in q?", d: { Yes: "Route T.", No: "Route P.", Why: "The normaliser sometimes adds a position nobody asked for. The comparison with q catches this.", Frozen: "Amendment 1 of E28, fixed on the dev split before the test run.", Code: "scripts/e28_route.py" } },
+  { n: 5, t: "Route T", s: "template program by code, no language model", d: { Role: "Builds the program from t: find(object), group_lines, order_from.", Why: "On counting sentences this removes generation errors such as swapped rows and columns (D39).", Code: "scripts/e28_route.py template_program" } },
+  { n: 6, t: "Route P", s: "C5-G program by Qwen2.5-Coder-7B", d: { Role: "A language model writes the program for the original sentence q.", Model: "Qwen2.5-Coder-7B-Instruct, greedy, 320 new tokens.", Prompt: "prompts/api_depth_desc_c5g.prompt, frozen in E25.", Recorded: "The static checks G1 and G2 are stored for these programs. On this benchmark they do not change the answer." } },
+  { n: "API", t: "Frozen perception API", s: "shared component, not a step", d: { ...API_D, Threshold: "SAM 3 at 0.40, chosen on the OpenRef dev split (results/e17/selection.json).", Sandbox: "Programs run in a restricted namespace: no imports, no files, no network, a time limit (src/specguard/api/executor.py)." } },
+  { n: 7, t: "Final answer", s: "the set of boxes B̂, may be empty", d: { Score: "F1 at IoU 0.5, and exact-set accuracy.", Empty: "Nothing found means an empty set. The router says “nothing here” instead of guessing.", Record: "Every stage, every call, the time of each stage and the peak GPU memory, downloadable as JSON on the live page." } }
 ];
 const ARCH_RC = [
-  { id: "in", t: "Input", s: "image and expression", d: { Role: "One image and one expression that names a single object (RefCOCO, RefCOCO+, RefCOCOg)." } },
-  { id: "gen", t: "Program writer", s: "three code models, prompts C1 to C5", cls: "p", d: { Models: "Qwen2.5-Coder-7B, DeepSeek-Coder-V2-Lite, Yi-Coder-9B (E7 grid).", Prompts: "C1 API only, C2 grounding notes, C3 depth API, C4 conditional depth, C5 full specification (prompts/api*.prompt).", Decoding: "Greedy, 320 new tokens.", Registered: "C5 with DeepSeek-Coder-V2-Lite is the registered Spec-Guard cell (E24)." } },
-  { id: "exec", t: "Sandboxed executor", s: "modern stack or legacy stack", d: { Modern: "SAM 3 at threshold 0.3, SigLIP 2, Depth Anything V2 (E7 modern, E24).", Legacy: "GLIP-L, CLIP ViT-L/14 and MiDaS DPT hybrid, the original ViperGPT tools (E7 legacy, Phase 1).", Fix: "D34 execution fix re-run in E18; the tables use the post-D34 values.", Code: "src/specguard/api/executor.py" } },
-  { id: "rule", t: "Whole-image rule", s: "G4, E21", cls: "g", d: { Rule: "An answer within 1 px of the whole image is rejected.", Source: "Spec-Guard specification of 2 November; confirmed on val in E21." } },
-  { id: "pt", t: "Property test", s: "DeepSeek-Coder-V2-Lite writes, sandbox runs", cls: "g", d: { Role: "A test written from the expression alone, such as exists(\"darkness\") and verify_property(...), run on the program’s answer.", Prompt: "prompts/proptest_refcoco.prompt, greedy, 192 new tokens (E22, D36).", Outcomes: "pass, assert_fail, test_error, no_test, program_fail; every outcome except pass rejects the answer.", Code: "scripts/proptest_gen.py, scripts/proptest_exec.py" } },
-  { id: "sw", t: "Spec-Guard decision", s: "route rule of scripts/e24_analyze.py", cls: "g", d: { Rule: "Keep the program’s answer only if the test passes and the answer is not the whole image.", Check: "The explorer recomputes this decision for every archived row and reproduces the archived E23 and E24 accuracies." } },
-  { id: "keep", t: "Program answer", s: "kept", cls: "t", d: { Result: "The program’s box." } },
-  { id: "b0", t: "Detector only, B0", s: "top box for the full expression", cls: "m", d: { Role: "The detector’s top-scoring box for the whole expression, taken unconditionally (corrected B0, E14, D33).", Threshold: "0.0, so the top box always exists." } },
-  { id: "vlm", t: "Comparison", s: "Qwen3-VL-8B", cls: "m", d: { Role: "Answers the same image and expression directly (E9 on RefCOCO).", Model: "Qwen3-VL-8B-Instruct, coordinates normalised 0 to 1000 (D31)." } }
+  { n: 1, t: "Query input", s: "sentence q and picture I", d: { Role: "One sentence that names a single object (RefCOCO, RefCOCO+, RefCOCOg) and one image." } },
+  { n: 2, t: "Prompt specification P", s: "C1 to C5-G, eight levels", d: { "C1 to C5": "The tools; what to return; distance tools; when to use them; pass the whole description to find().", "C5-L, C5-O, C5-G": "Lists of objects; worked counting examples; grouping tools. Used on OpenRef.", Registered: "C5 is the level of the registered system (E24).", Files: "prompts/api*.prompt" } },
+  { n: 3, t: "Frozen code LLM", s: "writes the program; never sees I", d: { Registered: "DeepSeek-Coder-V2-Lite-Instruct, greedy, 320 new tokens.", Also: "Qwen2.5-Coder-7B and Yi-Coder-9B on the same grid (E7).", Test: "DeepSeek-Coder-V2-Lite also writes the property test, from q alone, 192 new tokens (prompts/proptest_refcoco.prompt)." } },
+  { n: 4, t: "Program z", s: "plain Python, archived for every question", d: { Role: "It may only call the functions of the perception API.", Where: "The Explorer shows every one of them." } },
+  { n: 5, t: "Static check", s: "G1, the output contract", d: { Rule: "The text parses, defines execute_command, and can return a region. Read as a syntax tree, before anything runs.", Fails: "The program is not run; block 9 answers.", Specified: "2 November, before any check was measured.", Code: "src/specguard/guard/checks.py g1_fires" } },
+  { n: 6, t: "Restricted run", s: "runs z on I and returns b̂", d: { Role: "Restricted namespace: no imports, no files, no network, a time limit.", Threshold: "SAM 3 at 0.30.", "Older stack": "GLIP-L, CLIP ViT-L/14 and MiDaS DPT hybrid, the original ViperGPT tools, for the comparison of stacks (E7, E18).", Code: "src/specguard/api/executor.py" } },
+  { n: 7, t: "Result checks", s: "G4 and the property test", d: { G4: "Fails when there is no region, or when b̂ is within 1 px of the whole picture (confirmed on val in E21).", "Property test": "Runs on b̂ only. Every outcome except “pass” rejects the answer (E22, D36).", Rule: "One failure is enough (scripts/e24_analyze.py).", Code: "src/specguard/guard/checks.py g4_fires, scripts/proptest_exec.py" } },
+  { n: 8, t: "Final answer", s: "one box: b̂ or b0", d: { Score: "Right when the IoU with the annotated box is 0.5 or more." } },
+  { n: 9, t: "Corrected B0 fallback", s: "find(q), top box, no program", d: { Role: "The best SAM 3 box for the whole sentence, taken without a threshold, so there is always one.", Corrected: "The first version kept a threshold and returned the whole picture when nothing passed it (E14, D33)." } },
+  { n: "API", t: "Frozen perception API", s: "shared component, not a step", d: API_D }
 ];
 async function initHow(params) {
   if (HOW) { HOW.open(params); return; }
   if (S.inited.how) return S.inited.how;
   return (S.inited.how = (async () => {
-    const comp = (title, list) => h("div", {}, h("h3", {}, title), ...list.map(n => h("details", {}, h("summary", {}, h("b", {}, n.t), h("span", {}, n.s)),
+    const comp = (title, cls, list) => h("div", { class: cls }, h("h3", {}, title), ...list.map(n => h("details", {}, h("summary", { class: n.n === "API" ? "" : `c${n.n}` }, h("i", { class: `num-b ${n.n === "API" ? "api" : ""}` }, n.n), h("b", {}, n.t), h("span", {}, n.s)),
       h("dl", { class: "kv" }, ...Object.entries(n.d).flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, k === "Code" ? h("code", {}, v) : v)])))));
-    $("#how-comp").append(comp("A. Decidable router", ARCH_OR), comp("B. Spec-Guard", ARCH_RC));
+    $("#how-comp").append(comp("A. Decidable router, seven blocks", "router", ARCH_OR), comp("B. Spec-Guard, nine blocks", "guard", ARCH_RC));
     $("#how-words").append(...GLOSSARY.map(([t, d]) => h("div", {}, h("dt", {}, t), h("dd", {}, d))));
     initFilms();
     try {
       const { mountHow } = await import(new URL("sim.js", import.meta.url));
-      HOW = await mountHow($("#how-sim"), { h, $, $$, f2, pyHtml, api, orImg, rcImg, reduced, summary: async () => S.summary || (S.summary = await api("/api/summary")) }, params);
+      HOW = await mountHow($("#how-sim"), simEnv(), params);
     } catch (e) { $("#how-sim").replaceChildren(h("p", { class: "notice err" }, `The simulator could not start: ${e.message}`)); }
   })());
 }
@@ -1256,14 +1212,16 @@ const GLOSSARY = [
   ["Visual program", "A short Python program that answers a question about a picture by calling tools, such as a detector."],
   ["Detector", "A model that draws a box around every object of a given name. Here it is SAM 3; the older stack used GLIP-L."],
   ["Vision-language model (VLM)", "A model that takes a picture and a sentence and answers directly. Qwen3-VL-8B is the one compared here."],
-  ["Normaliser", "The step that rewrites a sentence into one fixed pattern a rule can read."],
+  ["Symbols", "q: the sentence. I: the picture. P: the prompt. z: the program. b̂: the program’s box. b0: the detector’s box. ℓ: the fixed-form line. t: the template read from it. B̂: the set of boxes the router returns."],
+  ["Prompt specification", "The fixed instruction text for the code model: the tools, the rules and worked examples. It has eight levels, C1 to C5, C5-L, C5-O and C5-G, and each adds one thing."],
+  ["Normaliser", "The block that rewrites a sentence into one fixed pattern a rule can read."],
   ["Decidable check", "A test that always ends in a clear yes or no and needs no model to judge it."],
+  ["Frozen", "Used as released. No model was trained or tuned for this work."],
   ["Route T and route P", "T: plain code fills in a template program. P: a language model writes the program."],
-  ["G1, G2, G4", "The Spec-Guard checks: the program returns a region (G1), it searches for the words of the sentence (G2), the result is not empty or the whole picture (G4). G3 is specified but not built."],
+  ["G1, G2, G4", "Checks of the specification. G1 reads the program before it runs: can it return a region? G4 looks at the result: is it a real region, and not the whole picture? G2, whether the words of the sentence reach find(), is recorded but not acted on. G3 is specified but not built."],
   ["Property test", "A few yes-or-no questions about the answer, written from the sentence alone. The idea is from PropTest."],
   ["Fallback, B0", "Using the detector’s own best box for the whole sentence when the program’s answer is rejected."],
-  ["C1 to C5, C5-G", "Versions of the instructions given to the program writer, each adding one thing. C5-G also offers the grouping tools."],
-  ["IoU", "Overlap of two boxes, from 0 (apart) to 1 (identical). An answer counts as right at 0.5 or more."],
+["IoU", "Overlap of two boxes, from 0 (apart) to 1 (identical). An answer counts as right at 0.5 or more."],
   ["F1", "One score that drops both for missed objects and for extra ones. 100 is perfect."],
   ["OpenRef", "A 2026 benchmark with counting, every-match and single-object questions."],
   ["RefCOCO, RefCOCO+, RefCOCOg", "Standard sets of sentences about everyday photos. RefCOCO+ bans words such as “left”."],
@@ -1547,13 +1505,13 @@ function costPanel(cost) {
 
 function hypPanel(hyps) {
   if (!hyps || !hyps.length) return "";
-  const panel = figPanel("Registered hypotheses, Phase 2B", "results/e30, e31, e32 result files",
-    h("p", { class: "note", style: "margin:0 0 12px" }, "Each was written before its run; a hypothesis holds when the 95% interval is above zero. Falsified ones are shown as prominently as the rest."),
+  const panel = figPanel("Registered hypotheses, Phase 2B", "results/e30, e31, e32, e35, e36 and e38 result files",
+    h("p", { class: "note", style: "margin:0 0 12px" }, "Each was written before its run; a hypothesis holds when the 95% interval lies on the side it names. Falsified ones are shown as prominently as the rest. For E35, H1 and H2 compare each depth model with chance and have no single difference."),
     h("div", { class: "scroll" }, h("table", { class: "tbl" },
       h("thead", {}, h("tr", {}, h("th", {}, "Experiment"), h("th", {}, "Hypothesis"), h("th", {}, "Data"), h("th", { class: "n" }, "Difference"), h("th", { class: "n" }, "95% interval"), h("th", {}, "Verdict"))),
       h("tbody", {}, ...hyps.map(x => h("tr", {}, h("td", {}, h("b", {}, x.exp)), h("td", {}, x.name.replace(/\bvlm_e\b/g, "Qwen3-VL-8B (S1E)").replace(/\bvlm\b/g, "Qwen3-VL-8B (S1)").replace(/\bC\b/g, "rule C"),
         x.post_hoc ? h("span", { class: "tag", style: "margin-left:6px" }, "post hoc on this split") : ""), h("td", { class: "muted" }, x.split),
-        h("td", { class: "n" }, sg(x.diff)), h("td", { class: "n" }, `${sg(x.ci95[0])} to ${sg(x.ci95[1])}`),
+        h("td", { class: "n" }, x.diff == null ? "see note" : sg(x.diff)), h("td", { class: "n" }, x.ci95 ? `${sg(x.ci95[0])} to ${sg(x.ci95[1])}` : ""),
         h("td", {}, h("span", { class: `tag ${x.holds ? "ok" : "warn"}` }, x.holds ? "Holds" : "Falsified"))))))));
   panel.id = "fx-hyp";
   return panel;
@@ -1561,6 +1519,8 @@ function hypPanel(hyps) {
 
 function limitsPanel(P, R) {
   const L = [], g = P.grefcoco, c = P.components || [], adv = P.refadv, na = P.note_a, cost = P.cost;
+  const nat = P.natural;
+  if (nat) L.push(["The lead on counting does not carry over to sentences written by people", `On ${nat.n} counting sentences from RefCOCO and RefCOCOg the router reaches ${f2(nat.acc.router)}, the program alone ${f2(nat.acc.program)} and the detector alone ${f2(nat.acc.b0)}; both registered hypotheses are falsified (E38). On the ${nat.vlm.refcoco_testA.n} of them from RefCOCO testA, Qwen3-VL-8B reaches ${f2(nat.vlm.refcoco_testA.qwen3vl)}.`]);
   if (g) L.push(["Far below a 2026 VLM on single-target expressions", `gRefCOCO testA, one target: sample F1 ${f2(g.testA.scores.router.single.sample_f1)} against ${f2(g.testA.scores.vlm.single.sample_f1)} for Qwen3-VL-8B.`]);
   if (c[0]) L.push(["Spec-Guard below the detector alone on RefCOCO testB", `${f2(c[0].accuracy.both)} against ${f2(c[0].accuracy.b0)}; on RefCOCO+ testB the two are level (${f2(c[1].accuracy.both)} and ${f2(c[1].accuracy.b0)}).`]);
   const e32 = (P.hypotheses || []).find(x => x.exp === "E32" && /H1/.test(x.name) && /untouched/.test(x.split));
@@ -1572,7 +1532,7 @@ function limitsPanel(P, R) {
   if (na) { const a = na["RefCOCO testB"]; L.push(["Accepted rows are easy rows", `On RefCOCO testB the detector alone is ${f2(a.b0_acc_accepted)}% on the rows whose programs are accepted, against ${f2(a.program_acc_accepted)}% for those programs.`]); }
   if (cost) { const r = cost.grefcoco_testA.systems, a = cost.refadv_s.systems; L.push(["Not cheaper per query than an 8B VLM", `Median ${f2(r["Decidable router"].median_s)} s against ${f2(r["Qwen3-VL-8B, S1"].median_s)} s (gRefCOCO); Spec-Guard ${f2(a["Spec-Guard"].median_s)} s against ${f2(a["Qwen3-VL-8B, S1"].median_s)} s (Ref-Adv-s).`]); }
   const panel = h("div", { class: "panel pad", id: "fx-lim" }, h("h3", {}, "What this work does not show"),
-    h("p", { class: "note", style: "margin:4px 0 14px" }, "Stated in the paper beside the claims they qualify. No claim is made of beating 2026 VLMs or trained systems."),
+    h("p", { class: "note", style: "margin:4px 0 14px" }, "Stated beside the claims they qualify. No claim is made of beating 2026 VLMs or trained systems."),
     h("ol", { class: "fx-lims" }, ...L.map(([t, d]) => h("li", {}, h("b", {}, t), h("span", {}, d)))));
   return panel;
 }
