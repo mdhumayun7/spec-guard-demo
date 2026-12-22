@@ -1,0 +1,75 @@
+{
+ "control": "deploy/check_sim.mjs",
+ "passed": true,
+ "tau": 0.4,
+ "alpha": 0.3,
+ "dup_iou": 0.5,
+ "router": {
+  "rows": 2449,
+  "template": 2449,
+  "route": 2449,
+  "programs": 1787,
+  "programs_equal": 1787,
+  "answers": 938,
+  "answers_equal": 938,
+  "answers_exact": 938,
+  "no_detections_archived": 14,
+  "differ": []
+ },
+ "spec_guard": {
+  "rows": 41335,
+  "whole_equal": 41335,
+  "cells": 8,
+  "cells_reproduced": 8,
+  "accuracy": [
+   {
+    "cell": "E23 refcoco testA c5_ds",
+    "n": 5657,
+    "recomputed": 68.8704,
+    "archived": 68.87
+   },
+   {
+    "cell": "E23 refcocop testA c5_ds",
+    "n": 5726,
+    "recomputed": 60.5134,
+    "archived": 60.51
+   },
+   {
+    "cell": "E24 refcoco testB c5_ds",
+    "n": 5095,
+    "recomputed": 64.6124,
+    "archived": 64.61
+   },
+   {
+    "cell": "E24 refcoco testB c1_ds",
+    "n": 5095,
+    "recomputed": 67.8508,
+    "archived": 67.85
+   },
+   {
+    "cell": "E24 refcoco testB c5_q7",
+    "n": 5095,
+    "recomputed": 63.6114,
+    "archived": 63.61
+   },
+   {
+    "cell": "E24 refcocop testB c5_ds",
+    "n": 4889,
+    "recomputed": 49.8875,
+    "archived": 49.89
+   },
+   {
+    "cell": "E24 refcocop testB c1_ds",
+    "n": 4889,
+    "recomputed": 49.6625,
+    "archived": 49.66
+   },
+   {
+    "cell": "E24 refcocop testB c5_q7",
+    "n": 4889,
+    "recomputed": 49.5398,
+    "archived": 49.54
+   }
+  ]
+ }
+}

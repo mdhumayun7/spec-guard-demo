@@ -5,7 +5,7 @@ colorTo: green
 sdk: static
 app_file: index.html
 pinned: false
-short_description: Specification-guarded visual programs, archived results
+short_description: Visual programs you can check, block by block
 ---
 
 # Spec-Guard: public showcase
@@ -13,10 +13,11 @@ short_description: Specification-guarded visual programs, archived results
 M.Tech CSE (Information Security and Privacy), SVNIT Surat. Guide: Prof. Mukesh A. Zaveri.
 
 This site is the Spec-Guard demo interface without a server or a GPU. Every page reads the archived
-runs of the dissertation, exported once by `deploy/export_static.py`: the overview, the test set
-explorer (OpenRef, RefCOCO, RefCOCO+, RefCOCOg, with every archived program and property test), the
-results with the best result of every model, the models and the architecture. Nothing is recomputed
-here beyond the reproduction controls the service also runs at start-up. The live demo, which runs
+runs of the dissertation, exported by `deploy/export_static.py`. "How it works" runs both systems block by
+block on real test pictures: model outputs are replayed from the archived runs, and the rules between them are
+computed in the browser and checked against every archived row. It also holds two narrated videos, a component
+reference and a glossary. The test set explorer covers OpenRef, RefCOCO, RefCOCO+ and RefCOCOg with every
+archived program and property test; Results, Findings and Models show every reported number with its source. The live demo, which runs
 the code models and SAM 3 on a new image, needs about 54 GB of GPU memory and is shown only from the
 SVNIT cluster.
 

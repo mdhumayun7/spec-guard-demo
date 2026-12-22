@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://mdhumayun7.github.io/spec-guard-demo/sitemap.xml

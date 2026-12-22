@@ -3,13 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Spec-Guard</title>
-<meta name="description" content="Spec-Guard: specification-guarded visual programs for referring expressions. M.Tech dissertation demo, SVNIT Surat.">
+<title>Spec-Guard: visual programs you can check</title>
+<meta name="description" content="Spec-Guard finds the object a sentence points to and shows the program that found it. Run both systems block by block on real test images. M.Tech dissertation, SVNIT Surat.">
+<meta name="theme-color" content="#f3f6f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f161c" media="(prefers-color-scheme: dark)">
+<link rel="canonical" href="https://mdhumayun7.github.io/spec-guard-demo/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Spec-Guard">
+<meta property="og:title" content="Spec-Guard: visual programs you can check">
+<meta property="og:description" content="Find what a sentence points to, and see the program that found it. Both systems run block by block on real test images.">
+<meta property="og:url" content="https://mdhumayun7.github.io/spec-guard-demo/">
+<meta property="og:image" content="https://mdhumayun7.github.io/spec-guard-demo/static/media/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2313202a'/%3E%3Cpath d='M6 16h7l3-6 3 12 3-6h4' fill='none' stroke='%231fa497' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="static/app.css">
+<link rel="stylesheet" href="static/sim.css">
 <script src="static/app.js" type="module"></script>
 </head>
 <body>
+<a class="skip" href="#main">Skip to the content</a>
 <header class="bar">
   <div class="bar-in">
     <a class="mark" href="#overview" aria-label="Spec-Guard, overview">
@@ -18,12 +32,12 @@
     </a>
     <nav class="tabs" aria-label="Sections">
       <a href="#overview">Overview</a>
-      <a href="#findings">Findings</a>
+      <a href="#how">How it works</a>
       <a href="#live">Live demo</a>
-      <a href="#explorer">Test set explorer</a>
+      <a href="#explorer">Explorer</a>
+      <a href="#findings">Findings</a>
       <a href="#results">Results</a>
       <a href="#models">Models</a>
-      <a href="#architecture">Architecture</a>
       <a href="#about">About</a>
     </nav>
     <div class="status" id="status" role="status"><span class="dot"></span><span class="txt">Connecting</span></div>
@@ -34,30 +48,70 @@
   </div>
 </header>
 
-<main>
+<main id="main" tabindex="-1">
   <!-- Overview -->
   <section class="view" id="v-overview" aria-labelledby="h-overview">
     <div class="hero">
       <div>
         <h1 id="h-overview">Find what a sentence points to, and show the program that found it.</h1>
-        <p class="lede">Spec-Guard answers a referring expression such as “the topmost peach of the fifth column from the left”.
-          It first rewrites the expression into a fixed form. When that form passes a check that it states nothing the expression does not, a
-          deterministic program answers; otherwise a code model writes one, and every program runs in a sandbox under checks.</p>
+        <p class="lede">Ask for “the fifth peach from the top of the sixth column” and a vision-language model answers with a box and no reason.
+          Spec-Guard writes a short program for the sentence, runs it on the picture, checks it, and shows every step on the way to its answer.</p>
         <div class="ctas">
-          <a class="btn primary" href="#live">Run a query</a>
-          <a class="btn" href="#findings">Watch the pipeline run</a>
+          <a class="btn primary" href="#how">Run the simulation</a>
+          <a class="btn" href="#how?at=films">Watch the videos</a>
           <a class="btn" href="#explorer">Browse the test set</a>
         </div>
         <p class="credit small">M.Tech dissertation by <a href="#about">MD Humayun</a> (P25IS016), supervised by <a href="#about">Prof. Mukesh A. Zaveri</a>. Department of Computer Science and Engineering, SVNIT Surat.</p>
       </div>
       <div class="panel demo-card" id="ov-demo" aria-live="polite"></div>
     </div>
-    <div class="evidence" id="ov-evidence"></div>
-    <ol class="steps">
-      <li><h3>Normalise</h3><p>Qwen2.5-Coder-7B rewrites the expression into the template line the rule parser reads.</p></li>
-      <li><h3>Route</h3><p>If the line parses and every part of it is stated in the expression, a template program answers with no language model. Otherwise a program is generated.</p></li>
-      <li><h3>Execute and check</h3><p>The program runs over SAM 3, SigLIP 2 and Depth Anything V2 in a restricted sandbox. Spec-Guard checks the program and its answer.</p></li>
-    </ol>
+    <h2 class="sec-h">Two systems, for two kinds of sentence</h2>
+    <p class="sec-p">Both write a program, run it in a closed sandbox and check it. They differ in what they protect against.</p>
+    <div class="duo">
+      <article class="panel">
+        <h3>A. Decidable router</h3>
+        <p class="duo-q">“the second drink from the left in the third row”</p>
+        <ol>
+          <li>A language model rewrites the sentence into one fixed pattern.</li>
+          <li>Two yes-or-no tests decide whether that pattern can be trusted.</li>
+          <li>If it can, plain code writes the program. If not, a language model does.</li>
+        </ol>
+        <p class="muted small">Protects against programs that mix up rows and columns, and against a rewrite that says more than the sentence did.</p>
+        <div class="ctas"><a class="btn primary" href="#how?sys=router">Simulate the router</a><a class="btn" href="#how?at=film-router">Watch it</a></div>
+      </article>
+      <article class="panel">
+        <h3>B. Spec-Guard</h3>
+        <p class="duo-q">“black van in front of cab”</p>
+        <ol>
+          <li>A language model writes a program without ever seeing the picture.</li>
+          <li>The program runs and returns one region.</li>
+          <li>Two checks look at that region. One objection, and the detector’s own answer is used instead.</li>
+        </ol>
+        <p class="muted small">Protects against a program that runs without an error and is still wrong.</p>
+        <div class="ctas"><a class="btn primary" href="#how?sys=guard">Simulate the checks</a><a class="btn" href="#how?at=film-guard">Watch it</a></div>
+      </article>
+    </div>
+    <h2 class="sec-h">Where it leads, and where it does not</h2>
+    <p class="sec-p">The same questions, answered by this work and by Qwen3-VL-8B, a vision-language model that draws the box directly. Counting and saying “nothing here” favour programs. Naming one object favours the vision-language model.</p>
+    <div class="panel pad" id="ov-lead"></div>
+  </section>
+
+  <!-- How it works -->
+  <section class="view" id="v-how" aria-labelledby="h-how">
+    <div class="view-head">
+      <div><h2 id="h-how">How it works</h2>
+        <p>Pick a system and a question, then run it. Every block shows what goes in, what comes out and why, on a real test picture. You can stop at any block, step through, or ask a counting question of your own.</p></div>
+    </div>
+    <div id="how-sim"><p class="muted">Loading the simulator</p></div>
+    <div class="how-sec" id="films"><h2 class="how-h">The two systems on video</h2>
+      <p class="lead">Each video follows one or two real test questions through every block, with narration. They are filmed from the simulator above, so they show the same archived runs.</p>
+      <div class="films" id="how-films"></div></div>
+    <div class="how-sec" id="parts"><h2 class="how-h">Every component</h2>
+      <p class="lead">The model or rule behind each block, when it was fixed, and the file that runs it. The live service imports the same code as the experiments.</p>
+      <div class="comp" id="how-comp"></div></div>
+    <div class="how-sec" id="words"><h2 class="how-h">Words used on this site</h2>
+      <p class="lead">Short meanings, in the sense they have here.</p>
+      <dl class="gloss" id="how-words"></dl></div>
   </section>
 
   <!-- Findings -->
@@ -188,18 +242,6 @@
     <div id="models"></div>
   </section>
 
-  <!-- Architecture -->
-  <section class="view" id="v-architecture" aria-labelledby="h-arch">
-    <div class="view-head">
-      <div><h2 id="h-arch">Architecture</h2>
-        <p>Select a component to see its model, its rule and the code that runs it. The service imports the same code as every experiment, so the demo and the reported numbers cannot disagree.</p></div>
-    </div>
-    <div class="arch">
-      <div class="panel pad" id="arch-fig"></div>
-      <aside class="panel pad side" id="arch-side" aria-live="polite"></aside>
-    </div>
-  </section>
-
   <!-- About -->
   <section class="view" id="v-about" aria-labelledby="h-about">
     <div class="view-head"><div><h2 id="h-about">About this work</h2>
@@ -233,6 +275,7 @@
         </div>
       </article>
     </div>
+    <div id="cite" class="panel pad" style="margin-bottom:24px"></div>
     <h3 class="about-sub">About this service</h3>
     <div class="about" id="about"></div>
   </section>
@@ -240,6 +283,7 @@
 
 <footer class="foot"><div>
   <span>Spec-Guard. MD Humayun (P25IS016), M.Tech CSE (Information Security and Privacy), Sardar Vallabhbhai National Institute of Technology, Surat. Supervisor: Prof. Mukesh A. Zaveri.</span>
+  <span class="foot-l"><a href="https://github.com/mdhumayun7/spec-guard" rel="noopener" target="_blank">Code and results</a> <a href="#about?at=cite">Cite</a> <a href="#how?at=words">Glossary</a></span>
   <span id="foot-ver" class="num"></span>
 </div></footer>
 <div class="tip" id="tip" role="tooltip"></div>

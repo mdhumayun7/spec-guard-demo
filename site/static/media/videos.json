@@ -1,0 +1,142 @@
+{
+ "note": "Filmed from the simulator by deploy/media/render_films.py. The narration text is ours; the voice is synthetic (Kokoro-82M, Apache 2.0).",
+ "films": [
+  {
+   "key": "router",
+   "file": "router.mp4",
+   "poster": "router.jpg",
+   "title": "A. The decidable router",
+   "about": "A counting question that plain code can answer, then a rewrite that goes wrong and is caught.",
+   "seconds": 150,
+   "mb": 6.6,
+   "chapters": [
+    {
+     "t": 0.0,
+     "title": "Introduction",
+     "text": "This is the decidable router, one of the two systems in Spec-Guard. We follow real test questions through every block."
+    },
+    {
+     "t": 8.77,
+     "title": "Input",
+     "text": "The input is a picture and a sentence: the fifth peach from the top of the sixth column from the left."
+    },
+    {
+     "t": 16.13,
+     "title": "Normaliser",
+     "text": "First, a language model rewrites the sentence into one fixed pattern. It only rewords. It never sees the picture."
+    },
+    {
+     "t": 25.05,
+     "title": "Route check",
+     "text": "Then two tests, each with a plain yes or no. Can a rule read the line? And does the line say only what the sentence said? Side, number, column: every part is there. The question takes route T."
+    },
+    {
+     "t": 38.49,
+     "title": "Template program",
+     "text": "On route T, ordinary code fills in the program. No language model is involved, so the same line always gives the same program."
+    },
+    {
+     "t": 48.25,
+     "title": "find()",
+     "text": "The program runs in a closed sandbox. find(“peach”) goes to the detector, SAM 3, and 30 boxes come back."
+    },
+    {
+     "t": 56.95,
+     "title": "group_lines()",
+     "text": "group_lines sorts the boxes by position. A clear gap starts a new column. Six columns, and the sixth is kept."
+    },
+    {
+     "t": 65.72,
+     "title": "order_from()",
+     "text": "order_from counts that column from the top: one, two, three, four, five."
+    },
+    {
+     "t": 71.76,
+     "title": "Answer",
+     "text": "That box is the answer, and it matches the benchmark’s own box. On this question a generated program missed, and so did Qwen3-VL-8B, asked directly."
+    },
+    {
+     "t": 83.14,
+     "title": "When the rewrite goes wrong",
+     "text": "Now a question with nothing to count: white car. The language model still writes “from left, first car”. It has added a position nobody asked for. A rule can read that line, so the first test passes. The second test catches it: “left” and “first” are not in the sentence. The switch moves to route P."
+    },
+    {
+     "t": 105.84,
+     "title": "Route P",
+     "text": "Here a language model writes the program instead. Two checks read its text before it runs. The sandbox runs it, and five boxes come back. Three are right and two are extra. The score is 0.75, and it is shown as it is."
+    },
+    {
+     "t": 126.54,
+     "title": "Result",
+     "text": "On counting questions in new wording, the router scores 74.61. Generated programs alone score 54.17, and Qwen3-VL-8B 41.93. On sentences that name one object, Qwen3-VL-8B stays ahead. You can run every block yourself on the project page."
+    }
+   ]
+  },
+  {
+   "key": "guard",
+   "file": "guard.mp4",
+   "poster": "guard.jpg",
+   "title": "B. Spec-Guard",
+   "about": "A wrong answer that the checks reject, then a right one that they keep.",
+   "seconds": 136,
+   "mb": 6.1,
+   "chapters": [
+    {
+     "t": 0.0,
+     "title": "Introduction",
+     "text": "This is Spec-Guard, the second system. It answers one question: can the program’s answer be trusted?"
+    },
+    {
+     "t": 7.6,
+     "title": "Input",
+     "text": "A street at dusk, and a sentence: black van in front of cab."
+    },
+    {
+     "t": 12.74,
+     "title": "Program writer",
+     "text": "A language model writes a program. It cannot see the picture. Look at the condition near the end: it looks for a cab in front of the van. The sentence asks for the reverse."
+    },
+    {
+     "t": 24.55,
+     "title": "Sandbox",
+     "text": "The sandbox runs it. The detector finds one black van and one cab, and the program compares their depths. It returns the cab. No error, no warning, just the wrong answer."
+    },
+    {
+     "t": 37.0,
+     "title": "Check 1: whole image",
+     "text": "Now the checks. The first compares four numbers: did the program hand back the whole picture? It did not, so this check passes."
+    },
+    {
+     "t": 46.05,
+     "title": "Check 2: property test",
+     "text": "The second is a short test, written from the sentence alone. It looks only inside the returned region and asks: is there a van? None is found, so the test fails."
+    },
+    {
+     "t": 57.59,
+     "title": "Decision",
+     "text": "One objection is enough. The program’s answer is dropped."
+    },
+    {
+     "t": 62.74,
+     "title": "Detector only",
+     "text": "Instead, the detector gets the whole sentence, and its most confident box is used."
+    },
+    {
+     "t": 69.32,
+     "title": "Answer",
+     "text": "That is the van. The overlap with the benchmark’s box goes from 0.22 to 0.97."
+    },
+    {
+     "t": 77.89,
+     "title": "A good answer is kept",
+     "text": "The same picture with another sentence: taxi. The new program looks for a taxi and returns the first one. It runs, and returns one region. That region is not the whole picture. And the test does find a taxi inside it. Both checks pass. Nothing objects. So the program’s answer is kept, and the program is its explanation. The answer is right."
+    },
+    {
+     "t": 111.87,
+     "title": "Result",
+     "text": "On a test split kept untouched until the end, programs alone are right on 48.62 percent of the questions. With the checks it is 64.61. The detector alone reaches 67.85. The checks repair most of the loss, not all of it. You can run every block yourself on the project page."
+    }
+   ]
+  }
+ ]
+}
