@@ -13,9 +13,9 @@ const MANY = { person: "people", bus: "buses", sheep: "sheep", skis: "skis", kni
 const some = (n, w) => `${n} ${n === 1 ? w : MANY[w] || `${w}s`}`;
 const SIDE = 1600, SIZE = 640;
 /** Test pictures to try it with. The names are those of the benchmark question; `as` is the class of the small detector. */
-const SAMPLES = [["test:ordinal:00026", "Fruit in a crate"], ["test:ordinal:00181", "Airplanes"], ["test:ordinal:00130", "Parked cars"]];
+const SAMPLES = [["test:ordinal:00026", "Fruit in a crate"], ["test:ordinal:00181", "Airplanes"], ["test:ordinal:00130", "Cars in a street"]];
 
-export function mountPhoto(root, E) {
+export function mountPhoto(root, E, onplay = null) {
   const { h, reduced } = E, S = { pic: null, all: [], cls: null, name: "", min: .3 };
   let worker = null, waiting = null, player = null, turn = 0;
   const file = h("input", { type: "file", accept: "image/*", hidden: true }), cam = h("input", { type: "file", accept: "image/*", capture: "environment", hidden: true });
@@ -55,7 +55,7 @@ export function mountPhoto(root, E) {
     const src = URL.createObjectURL(jpg), q = Math.min(SIZE / W, SIZE / H), c2 = document.createElement("canvas"); c2.width = c2.height = SIZE;
     const g = c2.getContext("2d", { willReadFrequently: true }); g.fillStyle = "rgb(114,114,114)"; g.fillRect(0, 0, SIZE, SIZE); g.imageSmoothingQuality = "high"; g.drawImage(bmp, 0, 0, Math.round(W * q), Math.round(H * q)); bmp.close();
     const px = g.getImageData(0, 0, SIZE, SIZE).data, N = SIZE * SIZE, input = new Float32Array(3 * N); for (let i = 0; i < N; i++) { input[i] = px[4 * i + 2]; input[N + i] = px[4 * i + 1]; input[2 * N + i] = px[4 * i]; }
-    S.pic = { src, W, H, test };
+    S.pic = { src, blob: jpg, W, H, test };
     try {
       const r = await detect(input); if (my !== turn) return;
       const cl = v => (d, m) => Math.max(0, Math.min(m, d / v)), z = cl(q);
@@ -96,7 +96,8 @@ export function mountPhoto(root, E) {
     const form = () => {
       const n = name.value.trim().toLowerCase().replace(/\s+/g, " "), B = kept(S.cls), ok = /^[a-z][a-z' -]*$/.test(n) && C.route(`the first ${n} from the left`, `from left {first} ${n}`).route === "T";
       hint.textContent = ok ? "" : "Use one or two plain words, without a side or a number."; if (!ok) { ask.replaceChildren(); return; }
-      ask.replaceChildren(h("p", { class: "small muted" }, `${B.length === 1 ? "One box" : `${B.length} boxes`}${gridlike(B.map(d => d.b)) ? `, in ${layout(B.map(d => d.b))}` : ""}.`), askForm(E, { noun: n, boxes: B.map(d => d.b) }, q => go(n, B, q)));
+      ask.replaceChildren(h("p", { class: "small muted" }, `${B.length === 1 ? "One box" : `${B.length} boxes`}${gridlike(B.map(d => d.b)) ? `, in ${layout(B.map(d => d.b))}` : ""}.`), askForm(E, { noun: n, boxes: B.map(d => d.b) }, q => go(n, B, q)),
+        onplay ? h("p", { class: "ph-play" }, h("button", { type: "button", class: "btn sm", onclick: () => onplay({ blob: S.pic.blob, W: S.pic.W, H: S.pic.H, noun: n, list: B.map(d => d.b) }) }, "Move these boxes in the playground")) : null);
     };
     lvl.addEventListener("input", () => { S.min = +lvl.value; upd(); }); name.addEventListener("input", form);
     if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => pic.clientWidth && ov.style.setProperty("--u", (W / pic.clientWidth).toFixed(4))).observe(pic);

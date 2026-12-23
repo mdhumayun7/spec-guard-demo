@@ -470,3 +470,56 @@ sub{font-size:.72em;line-height:0}
   .rel td{display:grid;grid-template-columns:104px minmax(0,1fr);gap:10px;padding:6px 8px;border:0;border-radius:6px}.rel td::before{content:attr(data-s);color:var(--ink-2);font-weight:500}.rel td+.own{margin-top:4px}
 }
 @media(min-width:901px){#film-short{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);grid-template-rows:auto auto auto 1fr;gap:14px 28px;padding-bottom:26px;border-bottom:1px solid var(--rule)}#film-short video{grid-row:1/-1}}
+
+/* ---- playground (play.js) */
+.pl{display:grid;gap:18px}
+.pl-top{display:grid;gap:2px}
+.pl .btn.sm[aria-pressed=true]{border-color:var(--t);background:var(--t-soft);color:var(--t-ink)}
+.pl .btn.done::after{content:"";width:6px;height:11px;border:solid var(--t-ink);border-width:0 2.4px 2.4px 0;transform:rotate(42deg) translate(-1px,-2px);flex:none}
+.pl-q{margin:0;border-top:1px solid var(--rule);padding-top:14px}
+.pl-q .line{margin-top:6px;line-height:1.5}
+.pl-game{border:1px solid var(--p);background:var(--p-soft);border-radius:8px;padding:14px 16px;display:grid;gap:8px}
+.pl-game.won{border-color:var(--t);background:var(--t-soft)}
+.pl-goal{font-size:17px}
+.pl-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:28px;align-items:start}
+.pl-side{display:grid;gap:18px;min-width:0}
+.pl-side h3{margin-bottom:6px}
+.pl-pic{width:min(100%,calc(520px*var(--ar)))}
+.pl-pic.pl-balls{background:var(--sunk);border:1px solid var(--rule)}
+.pl-pic .sov{touch-action:pan-y pinch-zoom}
+.pl-pic.draw .sov{touch-action:none;cursor:crosshair}.pl-pic.draw .pl-i{pointer-events:none}
+.pl-tools{margin-top:12px}
+.pl-i{cursor:grab;outline:none}.pl-i,.pl-i *{touch-action:none}.pl-i.drag{cursor:grabbing}.pl-i.lock{cursor:not-allowed}
+.pl-hit{fill:transparent}
+.pl-i .bx{fill:rgba(255,255,255,.01);pointer-events:all}
+.pl-ball{fill:var(--surface);stroke:var(--ink-3);stroke-width:2;vector-effect:non-scaling-stroke}
+.pl-ball.in{fill:color-mix(in srgb,var(--t) 13%,var(--surface));stroke:var(--t);stroke-width:2.6}
+.pl-ball.win{fill:var(--t-ink);stroke:var(--t-ink)}
+.pl-t{font:600 20px var(--sans);fill:var(--t-ink);dominant-baseline:central;pointer-events:none}
+.pl-t.win{fill:var(--surface);font-size:24px}
+.pl-i .lb{pointer-events:none}
+.pl-i.sel .pl-ball{stroke-width:4}
+.pl-i.sel .bx{stroke-width:4.4;filter:drop-shadow(0 0 2px #13202a)}
+.pl-i:focus-visible .pl-ball,.pl-i:focus-visible .bx{outline:3px solid var(--focus);outline-offset:4px}
+.pl-i.twice{opacity:.55}.pl-i.twice .pl-ball,.pl-i.twice .bx{stroke-dasharray:5 5}
+.pl-i.lock .pl-ball{stroke-dasharray:3 4;stroke:var(--surface)}
+.sov .pl-a{fill:rgba(20,201,187,.2)}
+.sov .pl-on{stroke:#22d3c5;fill:rgba(34,211,197,.1);stroke-width:3.4}
+.pl-band{fill:none;stroke:var(--rule);stroke-width:1.5;vector-effect:non-scaling-stroke}
+.pl-band.on{fill:var(--t-soft);stroke:var(--t)}
+.pl-way{fill:none;stroke:var(--t);stroke-width:2.5;stroke-dasharray:2 6;stroke-linecap:round;vector-effect:non-scaling-stroke;pointer-events:none}
+.sim-pic:not(.pl-balls) .pl-way{stroke:#22d3c5}
+.pl-grip{fill:#fff;stroke:#13202a;stroke-width:2;vector-effect:non-scaling-stroke;cursor:nwse-resize;touch-action:none}
+.pl-say{font:600 21px/1.35 var(--sans);margin-bottom:-6px}
+.pl-new{margin-left:8px;white-space:nowrap}
+.pl-nums{display:flex;gap:26px;flex-wrap:wrap}
+.pl-nums b{display:block;font-size:26px;line-height:1.1}.pl-nums span{font-size:14px;color:var(--ink-2)}
+.pl-gap{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(60px,1fr) 38px 76px;gap:10px;align-items:center;font-size:14px;margin-top:8px}
+.pl-bar{position:relative;height:9px;border-radius:3px;background:var(--rule-2)}
+.pl-bar i{display:block;height:100%;border-radius:3px;background:var(--t)}.pl-bar i.cut{background:var(--warn)}
+.pl-bar em{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
+.pl-gap .cut{color:var(--warn-ink)}
+.pl-side pre.code{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+.ph-play{margin-top:12px}
+@media(max-width:900px){.pl-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){.pl-gap{grid-template-columns:minmax(0,1.3fr) minmax(48px,1fr) 34px 70px;gap:8px;font-size:13px}}

@@ -6,6 +6,7 @@ import { $, $$, NS, reduced, h, esc, f2, sg, pct, STATIC, sget, normq, selKey, a
 import { strip } from "./arch.js";
 import { mountChallenge, mountFails, mountRelated, startTour } from "./extras.js";
 import { mountPhoto } from "./photo.js";
+import { mountPlay } from "./play.js";
 import { mountOffline } from "./offline.js";
 import { data as simData } from "./sim.js";
 
@@ -195,7 +196,13 @@ function subnav(id, view, items) {
 }
 /* tables and figures that scroll sideways can be reached and scrolled with the keyboard */
 const reach = () => $$(".view.on .scroll, .view.on .sch-wrap, .view.on pre.code").forEach(e => { if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) { e.tabIndex = 0; if (!e.hasAttribute("role") && e.tagName !== "PRE") { e.setAttribute("role", "region"); e.setAttribute("aria-label", "Scrolls sideways"); } } });
-const goTo = id => { const el = document.getElementById(id); if (el) requestAnimationFrame(() => el.scrollIntoView({ block: "start" })); };
+const goTo = id => {
+  const el = document.getElementById(id), go = () => el.scrollIntoView({ block: "start" }); if (!el) return;
+  requestAnimationFrame(go);
+  // What stands above may still grow while fonts and data arrive; go there once more unless the visitor has moved on.
+  const ev = ["wheel", "touchstart", "pointerdown", "keydown"], off = () => { clearTimeout(t); ev.forEach(e => removeEventListener(e, off)); }, t = setTimeout(() => { off(); if (el.offsetParent) go(); }, 700);
+  ev.forEach(e => addEventListener(e, off, { passive: true }));
+};
 function initShell() {
   const bar = $("header.bar"), set = () => document.documentElement.style.setProperty("--bar", `${bar.offsetHeight}px`);
   set(); new ResizeObserver(set).observe(bar);
@@ -218,7 +225,7 @@ async function loadHealth() {
 
 const VIEWS = ["overview", "how", "live", "explorer", "findings", "results", "models", "about"];
 const TITLES = { overview: "Spec-Guard: visual programs you can check", how: "How it works", live: "Live demo", explorer: "Test set explorer", findings: "Findings", results: "Results", models: "Models", about: "About" };
-let HOW = null, PHOTO = null;
+let HOW = null, PHOTO = null, PLAY = null;
 async function route() {
   let raw = location.hash.slice(1) || "overview";
   if (raw === "main") { $("#main").focus(); return; }
@@ -231,7 +238,7 @@ async function route() {
   const params = new URLSearchParams(qs || "");
   if (v !== "how") { if (HOW) HOW.stop(); $$("#how-films video").forEach(x => x.pause()); }
   if (v !== "live" && PHOTO) PHOTO.stop();
-  const done = ({ overview: initOverview, how: () => initHow(params), findings: initFindings, live: initLive, explorer: () => initExplorer(params), results: initResults, models: initModels, about: initAbout })[v]();
+  const done = ({ overview: initOverview, how: () => initHow(params), findings: initFindings, live: () => initLive(params), explorer: () => initExplorer(params), results: initResults, models: initModels, about: initAbout })[v]();
   const at = params.get("at");
   Promise.resolve(done).then(() => setTimeout(reach, 900)).catch(() => {});
   if (at) { await done; if (location.hash.slice(1) === raw || raw.startsWith("how?at=parts")) goTo(at); }
@@ -356,12 +363,15 @@ const MODE_NOTE = {
   openref: "For counting questions, for every match, and for things that may not be there. The answer is a set of boxes and may be empty (registered in E28).",
   refcoco: "For sentences that point to one object. The program and its answer are checked; if a check fails, the detector answers. Always one box (registered in E24)."
 };
-async function initLive() {
+async function initLive(params) {
+  if (params && params.has("s") && PLAY) PLAY.open(params.get("s"));
   if (S.inited.live) return;
   S.inited.live = true;
-  subnav("#nav-live", "live", [["run-q", "Run a query"], ["photo", "A picture of your own"], ["challenge", "You against the systems"]]);
+  subnav("#nav-live", "live", [["run-q", "Run a query"], ["play", "Playground"], ["photo", "A picture of your own"], ["challenge", "You against the systems"]]);
+  PLAY = mountPlay($("#play-b"), simEnv());
+  if (params && params.has("s")) PLAY.open(params.get("s"));
   mountChallenge($("#chl"), simEnv());
-  PHOTO = mountPhoto($("#photo-b"), simEnv());
+  PHOTO = mountPhoto($("#photo-b"), simEnv(), p => { PLAY.photo(p); goTo("play"); });
   const off = S.health && S.health.mode === "offline";
   L.rec = STATIC ? await sget("data/recorded.json").catch(() => null) : null;
   L.replay = !!(L.rec && Object.keys(L.rec.runs).length);
@@ -1364,7 +1374,7 @@ async function initAbout() {
     ["Were the examples picked because they look good?", "No. Each example is the first question, in file order, that meets a rule, and the rule is written under it. The simulator also has a Random button, the explorer lists every question, and the Findings page sorts every wrong answer."],
     ["Why not simply use a vision-language model?", "For naming one object, do. Programs are worth it when the answer has to be explained, when counting follows a fixed form of words, or when “nothing here” has to be a possible answer. The overview shows both sides on the same questions."],
     ["What does “decidable” mean here?", "The check always ends with a plain yes or no, and nobody has to trust a model’s opinion for it. It asks whether a rule can read the rewritten question, and whether every part of it is in the original sentence."],
-    ["Can I try my own picture?", STATIC ? h("span", {}, "Yes, for counting. A small detector runs in your browser and the router’s own rules do the rest: ", h("a", { href: "#live?at=photo" }, "a picture of your own"), ". It is not the reported system, which needs the code models and SAM 3 on a GPU. The picture stays on your device.") : "Yes, on the Live demo page. The picture is processed in memory and not written to disk."],
+    ["Can I try my own picture?", STATIC ? h("span", {}, "Yes, for counting. A small detector runs in your browser and the router’s own rules do the rest: ", h("a", { href: "#live?at=photo" }, "a picture of your own"), ". It is not the reported system, which needs the code models and SAM 3 on a GPU. The picture stays on your device. The boxes it finds can also be moved by hand in the ", h("a", { href: "#live?at=play" }, "playground"), ".") : "Yes, on the Live demo page. The picture is processed in memory and not written to disk."],
     ["How do I know that the numbers are right?", `The hypotheses were registered before their runs: ${H.length} are listed on this site, and the ${H.filter(x => !x.holds).length} falsified ones are shown like the rest. Every change of plan is in the register of deviations. The explorer’s answers reproduce the published accuracies, and the archived files carry checksums.`]];
   const qa = h("div", { class: "faq" }, ...faq.map(([q, a]) => h("details", {}, h("summary", {}, q), h("p", {}, a))));
   /* ---- technical */
