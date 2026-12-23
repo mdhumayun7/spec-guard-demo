@@ -58,9 +58,15 @@
           Spec-Guard writes a short program for the sentence, runs it on the picture, checks it, and shows every step on the way to its answer.</p>
         <div class="ctas">
           <a class="btn primary" href="#how">Run the simulation</a>
+          <button class="btn" type="button" data-tour>Take the tour</button>
           <a class="btn" href="#how?at=films">Watch the videos</a>
-          <a class="btn" href="#explorer">Browse the test set</a>
         </div>
+        <ul class="todo">
+          <li><a href="#how?sys=guard&amp;view=cmp">Compare side by side</a><span>One question, answered by every system and every prompt.</span></li>
+          <li><a href="#live?at=challenge">Play against the systems</a><span>Draw the box yourself on five test pictures.</span></li>
+          <li><a href="#explorer">Browse the test sets</a><span>Every question of the test runs, with its programs and answers.</span></li>
+          <li><a href="#findings?at=fx-fail">See where it goes wrong</a><span>Every wrong answer, sorted by what went wrong.</span></li>
+        </ul>
         <p class="credit small">M.Tech dissertation by <a href="#about">MD Humayun</a> (P25IS016), supervised by <a href="#about">Prof. Mukesh A. Zaveri</a>. Department of Computer Science and Engineering, SVNIT Surat.</p>
       </div>
       <div class="panel demo-card" id="ov-demo" aria-live="polite"></div>
@@ -94,7 +100,7 @@
         <div class="ctas"><a class="btn primary" href="#how?sys=guard">Simulate the checks</a><a class="btn" href="#how?at=film-guard">Watch it</a></div>
       </article>
     </div>
-    <h2 class="sec-h">Where it leads, and where it does not</h2>
+    <h2 class="sec-h" id="ov-leads">Where it leads, and where it does not</h2>
     <p class="sec-p">The same questions, answered by this work and by Qwen3-VL-8B, a vision-language model that draws the box directly. Counting questions in the wording of the OpenRef benchmark and saying “nothing here” favour programs. Naming one object, and counting sentences written freely by people, favour the vision-language model.</p>
     <div class="panel pad" id="ov-lead"></div>
   </section>
@@ -102,125 +108,131 @@
   <!-- How it works -->
   <section class="view" id="v-how" aria-labelledby="h-how">
     <div class="view-head">
-      <div><h2 id="h-how">How it works</h2>
-        <p>These are the two architecture figures of the dissertation, running. Pick a system and a question and follow it through the numbered blocks: what goes in, what comes out and why, on a real test picture. Guess the answer first, break a program, or switch to the whole test set to see how many questions take each arrow.</p></div>
+      <div><h1 id="h-how">How it works</h1>
+        <p>These are the two architecture figures of the dissertation, running. Pick a system and a question and follow it through the numbered blocks: what goes in, what comes out and why, on a real test picture. Guess the answer first, break a program, put the systems side by side, or switch to the whole test set to see how many questions take each arrow.</p></div>
     </div>
-    <div id="how-sim"><p class="muted">Loading the simulator</p></div>
-    <div class="how-sec" id="films"><h2 class="how-h">The two systems on video</h2>
-      <p class="lead">Each video follows two real test questions through every numbered block, with narration. They are filmed from the simulator above, so they show the same figure and the same archived runs.</p>
+    <div class="subnav-w" id="nav-how"></div>
+    <div id="how-sim" class="anchor"><p class="muted">Loading the simulator</p></div>
+    <div class="anchor" id="films"><h2 class="sec-h">The two systems on video</h2>
+      <p class="sec-p">Each video follows real test questions through every numbered block, with English narration and captions; Hindi subtitles can be switched on in the player. They are filmed from the simulator above, so they show the same figure and the same archived runs.</p>
       <div class="films" id="how-films"></div></div>
-    <div class="how-sec" id="parts"><h2 class="how-h">Every block of the two figures</h2>
-      <p class="lead">The model or rule behind each block, when it was fixed, and the file that runs it. The live service imports the same code as the experiments.</p>
+    <div class="anchor" id="parts"><h2 class="sec-h">Every block of the two figures</h2>
+      <p class="sec-p">The model or rule behind each block, when it was fixed, and the file that runs it. The live service imports the same code as the experiments.</p>
       <div class="comp" id="how-comp"></div></div>
-    <div class="how-sec" id="words"><h2 class="how-h">Words used on this site</h2>
-      <p class="lead">Short meanings, in the sense they have here.</p>
+    <div class="anchor" id="words"><h2 class="sec-h">Words used on this site</h2>
+      <p class="sec-p">Short meanings, in the sense they have here.</p>
       <dl class="gloss" id="how-words"></dl></div>
   </section>
 
   <!-- Findings -->
   <section class="view" id="v-findings" aria-labelledby="h-findings">
     <div class="view-head">
-      <div><h2 id="h-findings">Findings against 2026 systems</h2>
-        <p>The comparison with a 2026 vision-language model on two 2026 benchmarks, what the checks accept, what it costs, the registered hypotheses of Phase 2B and the limits. Each number is read from an archived result file named on its panel.</p></div>
+      <div><h1 id="h-findings">Findings</h1>
+        <p>What came out of the comparison with Qwen3-VL-8B, a vision-language model that draws the box directly: where programs help, where they go wrong, what the checks accept, what it costs, and what this work does not show. Every number is read from the archived result file named on its panel.</p></div>
     </div>
+    <div class="subnav-w" id="nav-findings"></div>
     <div class="res-grid" id="fx"></div>
   </section>
 
   <!-- Live -->
   <section class="view" id="v-live" aria-labelledby="h-live">
     <div class="view-head">
-      <div><h2 id="h-live">Live demo</h2>
-        <p>Choose the task, pick a test image or upload your own, type an expression, and run the registered system on the GPU. Every stage is shown as it ran.</p></div>
+      <div><h1 id="h-live">Live demo</h1>
+        <p id="live-lead">Choose the task, pick a test picture or upload your own, type a sentence, and run the registered system on the GPU. Every stage is shown as it ran.</p></div>
     </div>
+    <div class="subnav-w" id="nav-live"></div>
     <div id="live-off"></div>
     <div class="modebar">
-      <div class="seg" id="live-mode" role="group" aria-label="Task">
-        <button type="button" data-v="openref" aria-pressed="true">OpenRef: ordinal and multi-target</button>
-        <button type="button" data-v="refcoco" aria-pressed="false">RefCOCO: single object</button>
+      <div class="seg" id="live-mode" role="group" aria-label="System">
+        <button type="button" data-v="openref" aria-pressed="true">A. Decidable router</button>
+        <button type="button" data-v="refcoco" aria-pressed="false">B. Spec-Guard</button>
       </div>
       <p class="modenote" id="mode-note"></p>
     </div>
-    <div class="live">
+    <div class="live anchor" id="run-q">
       <form class="panel pad stack" id="live-form" autocomplete="off">
         <div>
-          <label class="fld">Image</label>
+          <p class="fld">Picture</p>
           <div class="drop" id="drop" tabindex="0" role="button" aria-label="Upload an image: click, or drop a file here">
-            <div id="drop-inner">Drop an image here, or click to choose a file<br><span class="small muted">JPEG or PNG, up to 4096 px per side</span></div>
+            <div id="drop-inner">Drop a picture here, or click to choose a file<br><span class="small muted">JPEG or PNG, up to 4096 px per side</span></div>
           </div>
           <input type="file" id="file" accept="image/*" hidden>
-          <div class="exs" id="examples" aria-label="Example images from the OpenRef test set"></div>
+          <div class="exs" id="examples" role="group" aria-label="Example pictures"></div>
         </div>
         <div>
-          <label class="fld" for="query">Referring expression <span class="count num" id="qcount">0 / 200</span></label>
+          <label class="fld" for="query">Sentence <span class="count num" id="qcount">0 / 200</span></label>
           <textarea id="query" maxlength="200" placeholder="the topmost peach of the fifth column from the left"></textarea>
-          <div class="sugg" id="sugg" aria-label="Example expressions"></div>
+          <div class="sugg" id="sugg" role="group" aria-label="Example sentences"></div>
         </div>
         <div class="two-sel">
-          <div><label class="fld" for="opt-writer">Code LLM</label><select id="opt-writer"></select></div>
-          <div id="cond-wrap"><label class="fld" for="opt-cond">Prompt specification</label>
-            <select id="opt-cond"><option value="c5" selected>C5, full specification</option><option value="c4">C4, conditional depth</option><option value="c3">C3, depth API</option><option value="c2">C2, grounding notes</option><option value="c1">C1, API only</option></select></div>
+          <div><label class="fld" for="opt-writer">Code LLM (block 3 or 6)</label><select id="opt-writer"></select></div>
+          <div id="cond-wrap"><label class="fld" for="opt-cond">Prompt specification (block 2)</label>
+            <select id="opt-cond"><option value="c5" selected>C5, pass the whole description</option><option value="c4">C4, when to use depth</option><option value="c3">C3, distance tools</option><option value="c2">C2, what to return</option><option value="c1">C1, the tools only</option></select></div>
         </div>
-        <label class="switch" id="pt-wrap"><input type="checkbox" id="opt-pt" checked><span>Property test<small id="pt-note">DeepSeek-Coder-V2-Lite writes a test for the expression and runs it on the answer (E22, E24).</small></span></label>
-        <label class="switch"><input type="checkbox" id="opt-vlm"><span>Compare with Qwen3-VL-8B<small id="vlm-note">Runs the frozen S1 prompt on the same image.</small></span></label>
-        <label class="switch" id="fb-wrap"><input type="checkbox" id="opt-fb"><span>Single-referent fallback<small>When a check fires, answer with the detector’s top box (RefCOCO setting, E21 to E24). Off for OpenRef.</small></span></label>
+        <label class="switch" id="pt-wrap"><input type="checkbox" id="opt-pt" checked><span>Property test<small id="pt-note">DeepSeek-Coder-V2-Lite writes a test from the sentence, and it is run on the answer (block 7).</small></span></label>
+        <label class="switch"><input type="checkbox" id="opt-vlm"><span>Compare with Qwen3-VL-8B<small id="vlm-note">Asks it directly about the same picture, with the frozen prompt S1.</small></span></label>
+        <label class="switch" id="fb-wrap"><input type="checkbox" id="opt-fb"><span>Fallback to the detector<small>When a check fails, answer with the detector’s best box, as Spec-Guard does. The registered router has this off.</small></span></label>
         <div class="runrow">
-          <button class="btn primary" id="run" type="submit">Run query <kbd>Ctrl Enter</kbd></button>
-          <button class="btn" id="runall" type="button" title="Runs the OpenRef router, the RefCOCO Spec-Guard and, when loaded, Qwen3-VL-8B on the same image and expression">Compare all methods</button>
+          <button class="btn primary" id="run" type="submit">Run the query <kbd>Ctrl Enter</kbd></button>
+          <button class="btn" id="runall" type="button" title="The router, Spec-Guard and, when loaded, Qwen3-VL-8B on the same picture and sentence">Compare all systems</button>
         </div>
         <div id="live-err" aria-live="assertive"></div>
-        <div id="hist-wrap" hidden><label class="fld">Earlier runs in this tab</label><div class="history" id="history"></div></div>
+        <div id="hist-wrap" hidden><p class="fld">Earlier runs in this tab</p><div class="history" id="history"></div></div>
       </form>
       <div class="panel pad" id="live-out" aria-live="polite">
         <div id="live-rail"></div>
         <div id="live-body"></div>
       </div>
     </div>
+    <div class="anchor" id="challenge"><h2 class="sec-h">You against the systems</h2>
+      <p class="sec-p">Five test pictures, picked at random. Draw the box yourself, then see what this work and Qwen3-VL-8B answered.</p>
+      <div id="chl"></div></div>
   </section>
 
   <!-- Explorer -->
   <section class="view" id="v-explorer" aria-labelledby="h-explorer">
     <div class="view-head">
-      <div><h2 id="h-explorer">Test set explorer</h2>
-        <p>Every test row of every archived run, replayed from the stored outputs: OpenRef (E28) and the RefCOCO family (RefCOCO, RefCOCO+, RefCOCOg). Nothing here runs a model, so it works without a GPU.</p></div>
-      <span class="kbd-hint">Keys: J next row, K previous row</span>
+      <div><h1 id="h-explorer">Test set explorer</h1>
+        <p>Every test question of every archived run, with its picture, its programs and every system’s answer: OpenRef (counting, every match, one object) and the RefCOCO family (one object). Nothing here runs a model.</p></div>
     </div>
     <div class="modebar">
       <div class="seg" id="x-ds" role="group" aria-label="Dataset">
         <button type="button" data-v="openref" aria-pressed="true">OpenRef</button>
         <button type="button" data-v="refcoco" aria-pressed="false">RefCOCO family</button>
       </div>
+      <span class="kbd-hint">Keys: J next question, K previous question</span>
     </div>
     <div class="explorer" id="rcx" hidden>
       <div class="panel">
         <div class="filters">
           <div><label class="fld" for="r-split">Split</label><select id="r-split"></select></div>
           <div><label class="fld" for="r-out">Outcome</label>
-            <select id="r-out"><option value="all">All rows</option><option value="sg_right_program_wrong" selected>Spec-Guard right, program wrong</option>
+            <select id="r-out"><option value="all">All questions</option><option value="sg_right_program_wrong" selected>Spec-Guard right, program wrong</option>
               <option value="sg_routed">Spec-Guard fell back to the detector</option><option value="program_right_b0_wrong">Program right, detector wrong</option>
               <option value="program_wrong">Program wrong</option><option value="vlm_wrong">Qwen3-VL-8B wrong</option></select></div>
-          <div><label class="fld" for="r-q">Search expressions</label><input type="search" id="r-q" placeholder="man, left, red"></div>
+          <div><label class="fld" for="r-q">Search the sentences</label><input type="search" id="r-q" placeholder="man, left, red"></div>
         </div>
-        <div class="rows" id="r-rows" role="list"></div>
-        <div class="listfoot"><span id="r-count" class="num"></span><span><button class="linkbtn" id="r-more" type="button" hidden>Show more</button> <button class="linkbtn" id="r-rand" type="button">Random row</button></span></div>
+        <div class="rows" id="r-rows" role="group" aria-label="Questions"></div>
+        <div class="listfoot"><span id="r-count" class="num"></span><span><button class="linkbtn" id="r-more" type="button" hidden>Show more</button> <button class="linkbtn" id="r-rand" type="button">Random question</button></span></div>
       </div>
       <div class="panel pad" id="r-detail"></div>
     </div>
     <div class="explorer" id="orx">
       <div class="panel">
         <div class="filters">
-          <div class="seg" id="f-cat" role="group" aria-label="Query type">
-            <button type="button" data-v="all">All</button><button type="button" data-v="ordinal" aria-pressed="true">Ordinal</button><button type="button" data-v="multi">Multi-target</button><button type="button" data-v="single">Single-target</button>
+          <div class="seg" id="f-cat" role="group" aria-label="Kind of question">
+            <button type="button" data-v="all">All</button><button type="button" data-v="ordinal" aria-pressed="true" title="Ordinal in OpenRef">Counting</button><button type="button" data-v="multi" title="Multi-target in OpenRef">Every match</button><button type="button" data-v="single" title="Single-target in OpenRef">One object</button>
           </div>
           <div class="two">
-            <div><label class="fld" for="f-var">Phrasing</label>
-              <select id="f-var"><option value="all">All phrasings</option><option value="P0">P0, template</option><option value="P1">P1, paraphrase</option><option value="P2">P2, paraphrase</option><option value="P3">P3, paraphrase</option><option value="P4" selected>P4, paraphrase</option></select></div>
+            <div><label class="fld" for="f-var">Wording</label>
+              <select id="f-var"><option value="all">All wordings</option><option value="P0">P0, fixed wording</option><option value="P1">P1, reworded</option><option value="P2">P2, reworded</option><option value="P3">P3, reworded</option><option value="P4" selected>P4, reworded</option></select></div>
             <div><label class="fld" for="f-out">Outcome</label>
-              <select id="f-out"><option value="all">All rows</option><option value="router_right_vlm_wrong" selected>Router right, VLM wrong</option><option value="router_wrong">Router wrong</option><option value="both_right">Both right</option><option value="route_P">Sent to a generated program</option></select></div>
+              <select id="f-out"><option value="all">All questions</option><option value="router_right_vlm_wrong" selected>Router right, Qwen3-VL-8B wrong</option><option value="router_wrong">Router wrong</option><option value="both_right">Both right</option><option value="route_P">Route P, generated program</option></select></div>
           </div>
-          <div><label class="fld" for="f-q">Search expressions</label><input type="search" id="f-q" placeholder="peach, column, left"></div>
+          <div><label class="fld" for="f-q">Search the sentences</label><input type="search" id="f-q" placeholder="peach, column, left"></div>
         </div>
-        <div class="rows" id="rows" role="list"></div>
-        <div class="listfoot"><span id="rows-count" class="num"></span><span><button class="linkbtn" id="rows-more" type="button" hidden>Show more</button> <button class="linkbtn" id="rows-rand" type="button" title="Any row with this query type and phrasing, ignoring the outcome filter">Random row</button></span></div>
+        <div class="rows" id="rows" role="group" aria-label="Questions"></div>
+        <div class="listfoot"><span id="rows-count" class="num"></span><span><button class="linkbtn" id="rows-more" type="button" hidden>Show more</button> <button class="linkbtn" id="rows-rand" type="button" title="Any question of this kind and wording, whatever the outcome">Random question</button></span></div>
       </div>
       <div class="panel pad" id="detail"></div>
     </div>
@@ -229,37 +241,39 @@
   <!-- Results -->
   <section class="view" id="v-results" aria-labelledby="h-results">
     <div class="view-head">
-      <div><h2 id="h-results">Results</h2>
-        <p>Registered results on OpenRef (arXiv 2605.25706) and on RefCOCO, RefCOCO+ and RefCOCOg. Every number on this page is read from the archived result files when the service starts; the file is named on each figure.</p></div>
+      <div><h1 id="h-results">Results</h1>
+        <p>Registered results on OpenRef (arXiv 2605.25706) and on RefCOCO, RefCOCO+ and RefCOCOg. The tables use the names of the benchmark: ordinal is a counting question, multi-target is every match, single-target is one object, and paraphrased means reworded. Every number is read from the archived result file named on its panel.</p></div>
     </div>
+    <div class="subnav-w" id="nav-results"></div>
     <div class="res-grid" id="res"></div>
   </section>
 
   <!-- Models -->
   <section class="view" id="v-models" aria-labelledby="h-models">
     <div class="view-head">
-      <div><h2 id="h-models">Models</h2>
-        <p>Every model used in the dissertation, what it does in the system, and its best archived result on each split. Checkpoints are named as loaded from the local cache.</p></div>
-      <a class="btn" href="#results">Compare all models on one table</a>
+      <div><h1 id="h-models">Models</h1>
+        <p>Every model used in the dissertation, its place in the two figures, and its best archived result on each test set. All of them are used as released; none was trained or tuned for this work. <a href="#results?at=res-best">All models in one table</a>.</p></div>
     </div>
     <div id="models"></div>
   </section>
 
   <!-- About -->
   <section class="view" id="v-about" aria-labelledby="h-about">
-    <div class="view-head"><div><h2 id="h-about">About this work</h2>
-      <p class="lede small">An M.Tech dissertation of the Department of Computer Science and Engineering, Sardar Vallabhbhai National Institute of Technology (SVNIT), Surat, Gujarat.</p></div></div>
-    <div class="people" id="people">
+    <div class="view-head"><div><h1 id="h-about">About</h1>
+      <p>An M.Tech dissertation of the Department of Computer Science and Engineering, Sardar Vallabhbhai National Institute of Technology (SVNIT), Surat: the people, the work in short, the data, and what can be downloaded.</p></div></div>
+    <div class="subnav-w" id="nav-about"></div>
+    <div class="people anchor" id="people">
       <article class="panel person">
         <img src="static/people/humayun.jpg" alt="MD Humayun" width="480" height="600">
         <div>
           <p class="role">Researcher</p>
-          <h3>MD Humayun</h3>
+          <h2>MD Humayun</h2>
           <dl>
             <dt>Admission No.</dt><dd>P25IS016</dd>
             <dt>Programme</dt><dd>M.Tech, Computer Science and Engineering with Specialization in Information Security and Privacy</dd>
             <dt>Department</dt><dd>Department of Computer Science and Engineering</dd>
             <dt>Institute</dt><dd>Sardar Vallabhbhai National Institute of Technology (SVNIT), Surat, Gujarat</dd>
+            <dt>Code</dt><dd><a href="https://github.com/mdhumayun7" rel="noopener" target="_blank">github.com/mdhumayun7</a></dd>
           </dl>
         </div>
       </article>
@@ -267,28 +281,25 @@
         <img src="static/people/zaveri.jpg" alt="Prof. Mukesh A. Zaveri" width="480" height="600">
         <div>
           <p class="role">Supervisor</p>
-          <h3>Prof. Mukesh A. Zaveri</h3>
+          <h2>Prof. Mukesh A. Zaveri</h2>
           <dl>
             <dt>Position</dt><dd>Professor, Department of Computer Science and Engineering, SVNIT, Surat</dd>
             <dt>Education</dt><dd>Ph.D., Electrical Engineering, IIT Bombay (2005); M.E., M. S. University of Baroda; B.E., Electronics, REC Surat (now SVNIT)</dd>
             <dt>Research</dt><dd>Computer vision, image processing, audio and speech signal processing, machine learning, wireless sensor networks, Internet of Things</dd>
             <dt>Roles held</dt><dd>Head, Computer Science and Engineering; Dean Academics, SVNIT</dd>
-            <dt>Contact</dt><dd><a href="mailto:mazaveri@coed.svnit.ac.in">mazaveri@coed.svnit.ac.in</a> · <a href="https://svnit.ac.in/maz/" rel="noopener" target="_blank">Home page</a></dd>
+            <dt>Contact</dt><dd><a href="mailto:mazaveri@coed.svnit.ac.in">mazaveri@coed.svnit.ac.in</a>, <a href="https://svnit.ac.in/maz/" rel="noopener" target="_blank">home page</a></dd>
           </dl>
         </div>
       </article>
     </div>
-    <div id="cite" class="panel pad" style="margin-bottom:24px"></div>
-    <h3 class="about-sub">About this service</h3>
-    <div class="about" id="about"></div>
+    <div id="about"></div>
   </section>
 </main>
 
 <footer class="foot"><div>
-  <span>Spec-Guard. MD Humayun (P25IS016), M.Tech CSE (Information Security and Privacy), Sardar Vallabhbhai National Institute of Technology, Surat. Supervisor: Prof. Mukesh A. Zaveri.</span>
-  <span class="foot-l"><a href="https://github.com/mdhumayun7/spec-guard" rel="noopener" target="_blank">Code and results</a> <a href="#about?at=cite">Cite</a> <a href="#how?at=words">Glossary</a></span>
-  <span id="foot-ver" class="num"></span>
+  <p><b>Spec-Guard</b> MD Humayun (P25IS016), M.Tech CSE (Information Security and Privacy). Supervisor: Prof. Mukesh A. Zaveri. Sardar Vallabhbhai National Institute of Technology, Surat.</p>
+  <nav class="foot-l" aria-label="More"><button type="button" class="linkbtn" data-tour>Tour</button><a href="#how?at=films">Videos</a><a href="#how?at=words">Glossary</a><a href="#about?at=files">Downloads</a><a href="#about?at=cite">Cite</a><a href="https://github.com/mdhumayun7/spec-guard" rel="noopener" target="_blank">Code and results</a><span id="foot-ver" class="num"></span></nav>
 </div></footer>
-<div class="tip" id="tip" role="tooltip"></div>
+<div class="tip" id="tip" aria-hidden="true"></div>
 </body>
 </html>

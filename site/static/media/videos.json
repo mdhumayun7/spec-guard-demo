@@ -85,6 +85,12 @@
      "title": "Result",
      "text": "The router scores 74.61. Generated programs alone score 54.17, and Qwen3-VL-8B 41.93. This lead belongs to the benchmark’s wording. On counting sentences written by people, the router reaches 41.08, and the detector alone 45.86. You can run every block yourself on the project page."
     }
+   ],
+   "captions": [
+    [
+     "hi",
+     "Hindi"
+    ]
    ]
   },
   {
@@ -176,6 +182,12 @@
      "title": "Result",
      "text": "Programs alone are right on 48.62 percent of the questions. With the checks it is 64.61. The detector alone reaches 67.85. The checks repair most of the loss, not all of it. You can run every block yourself on the project page."
     }
+   ],
+   "captions": [
+    [
+     "hi",
+     "Hindi"
+    ]
    ]
   }
  ]

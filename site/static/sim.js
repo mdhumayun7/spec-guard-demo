@@ -9,6 +9,7 @@
 
 import * as C from "./sim-core.js";
 import * as A from "./arch.js";
+import { compareView, polite } from "./extras.js";
 
 let E = null;                 // helpers handed over by app.js: h, $, $$, f2, pyHtml, api, orImg, rcImg, reduced
 const DATA = {};
@@ -184,7 +185,7 @@ function routerSteps(cs) {
     const hit = args.filter(a => det && det.t === a), ans = cs.boxesP || [], other = calls(src, "guard").filter(f => f !== "find");
     push({ id: "P", node: "P", n: 6, edges: ["no"], also: ["qp"], dur: 6.4, kind: "archived", title: "Route P: generated program", short: "Route P", val: `${String(src || "").trim().split("\n").length} lines`, ms: cs.ms && cs.ms.program,
       plain: "A language model writes a short Python program for the original sentence q. It may only use the tools it was shown, such as find().",
-      tech: `Qwen2.5-Coder-7B-Instruct with prompt C5-G (prompts/api_depth_desc_c5g.prompt), greedy, at most 320 new tokens; its archived output. The static checks are recorded here and do not change the answer: G1 ${sgg.G1 && sgg.G1.fires ? `fires (${sgg.G1.reason})` : "passes"}, G2 ${sgg.G2 && sgg.G2.fires ? `fires (${sgg.G2.reason})` : "passes"}.`,
+      tech: `Qwen2.5-Coder-7B-Instruct with prompt C5-G (prompts/api_depth_desc_c5g.prompt), greedy, at most 320 new tokens; its archived output. The static checks are recorded here and do not change the answer: G1 ${sgg.G1 && sgg.G1.fires ? `fails (${sgg.G1.reason})` : "passes"}, G2 ${sgg.G2 && sgg.G2.fires ? `fails (${sgg.G2.reason})` : "passes"}.`,
       in: () => [box("Sentence q", h("p", {}, `“${expression}”`)), box("Prompt C5-G", h("p", {}, "The list of tools, the rules for using them, and worked examples."))],
       out: () => [box(["Program z", h("sub", {}, "P")], code(src, "stream", .22, .88))], layer: () => [] });
     push({ id: "run", node: "api", fn: calls(src, "router"), edges: ["zP"], also: ["I"], dur: 6, kind: "archived", title: "Run the program", short: "Run", wide: true, val: plural(ans.length, "box"), ms: cs.ms && cs.ms.execution,
@@ -273,7 +274,7 @@ function guardSteps(cs) {
     const diffs = pb ? [["left edge", pb[0]], ["top edge", pb[1]], ["right edge", W - pb[2]], ["bottom edge", H - pb[3]]] : [];
     push({ id: "g4", node: "chk", n: 7, edges: ["r"], dur: 5.6, kind: "computed", title: "Result checks: G4", short: "G4", val: bad ? "G4 fails" : "G4 ok", bad, 
       plain: none ? "G4 asks whether there is a real region at all. There is none, so the answer cannot be used." : whole ? `The program handed back the entire picture. ${/if not \w+: return image_patch|return image_patch\b/.test(program) ? "Its own fallback line does that when a search finds nothing. " : ""}That is an answer to no question, so G4 fails.` : "G4 asks one thing: is this a real region, or did the program hand back the whole picture? Four numbers are compared. It is a real region.",
-      tech: "G4 of the specification: it fires when there is no patch, or when every edge of the patch is within 1 pixel of the picture’s edge. Computed here from the archived box; no model is involved.",
+      tech: "G4 of the specification: it fails when there is no patch, or when every edge of the patch is within 1 pixel of the picture’s edge. Computed here from the archived box; no model is involved.",
       in: () => [box("Region b̂", h("p", {}, none ? "none" : `${Math.round(pb[2] - pb[0])} × ${Math.round(pb[3] - pb[1])} pixels in a picture of ${W} × ${H}`))],
       out: () => [pb ? box("Distance to the picture’s edge", h("table", { class: "chk plain" }, h("tbody", {}, ...diffs.map(([k, v], i) => at(.2 + .1 * i, h("tr", {}, h("td", {}, k), h("td", { class: "n" }, `${Math.abs(Math.round(v))} px`))))))) : null,
         verdict(!bad, "Passes: it is a real region.", none ? "Fails: there is no region." : "Fails: all four are within 1 pixel.", .72), none ? lane("P warn", "A check fails: to block 9", "the detector answers instead", .82) : null], layer: () => pb ? [rectOf(pb, "bx ret")] : [] });
@@ -317,7 +318,7 @@ async function loadRouter(id, edit) {
   const own = edit && edit.custom, full = wk ? { t: wk.finds[0].arg, b: wk.finds[0].boxes, s: [] } : det.rows[base(id)], tr = !edit && cases.trace[id], isP = row.route === "P";
   const tau = edit && edit.tau, k = tau && full ? full.s.map((v, i) => [v, i]).filter(([v]) => v >= tau).map(([, i]) => i) : null, d = k ? { t: full.t, b: k.map(i => full.b[i]), s: k.map(i => full.s[i]) } : full;
   const gb = g.rows[id];
-  return { sys: "router", id, row, W: row.width, H: row.height, src: E.orImg(row), det: d, full, tau, custom: !!own, expression: own ? edit.expression : row.expression, line: edit && edit.line ? edit.line : row.normalised, edited: !!edit,
+  return { sys: "router", id, edit, row, W: row.width, H: row.height, src: E.orImg(row), det: d, full, tau, custom: !!own, expression: own ? edit.expression : row.expression, line: edit && edit.line ? edit.line : row.normalised, edited: !!edit,
     programP: isP ? row.program : row.generated_program, guardP: row.spec_guard_on_generated, boxesP: isP ? row.router_boxes : gb ? gb.b : [], errorP: isP ? (row.execution && row.execution.error) : gb && gb.e, ms: tr ? tr.stages_ms : null };
 }
 async function loadGuard(split, index, edit) {
@@ -327,7 +328,7 @@ async function loadGuard(split, index, edit) {
   const key = `${split}:${index}`, reg = cell === "c5_ds", wk = reg && ((sum.phase2b || {}).walkthrough || []).find(c => c.id === key), tr = reg && cases.trace[key];
   const v = row.systems.find(s => s.id === "qwen3vl"), pg = row.systems.find(s => s.kind === "program" && s.coder === coder && s.cond === cond && s.stack === "modern");
   const fl = flow.guard.find(f => f.split === split && f.cell === cell), g1 = Object.entries((fl && fl.g1) || {}).find(([, l]) => l.includes(index)), fault = edit && edit.fault, text = (wk ? wk.program : pr && pr.program) || "(no program text stored)";
-  return { sys: "guard", id: key, split, index, cell, level: cond.toUpperCase(), coder, cells: testB, prompts, row, W: row.W, H: row.H, src: E.rcImg(row, split, index), expression: row.query, sg: wk ? { ...sg, program_box: wk.program_box, b0_box: wk.b0_box, test_outcome: wk.test_outcome } : sg,
+  return { sys: "guard", id: key, edit, split, index, cell, level: cond.toUpperCase(), coder, cells: testB, prompts, row, W: row.W, H: row.H, src: E.rcImg(row, split, index), expression: row.query, sg: wk ? { ...sg, program_box: wk.program_box, b0_box: wk.b0_box, test_outcome: wk.test_outcome } : sg,
     g1: g1 ? g1[0] : null, fault, edited: !!fault, original: fault ? text : null, hl: key === "refcoco_testB:2" && reg ? "in_front =" : null, program: fault ? C.BREAK[fault].f(text) : text, test: wk ? wk.property_test : pr && pr.test, finds: wk ? wk.finds : null, testFinds: wk ? wk.test_finds : null,
     vlm: wk ? wk.vlm[0] : v && v.box, ms: tr && !fault ? tr.stages_ms : null, depth: tr ? tr.depth : null, candidates: tr ? tr.candidates : null, error: pg && pg.error };
 }
@@ -342,7 +343,7 @@ export function createPlayer(root, env, opts = {}) {
   const P = { cs: null, steps: [], T: 0, playing: false, speed: 1, mode: opts.mode || "plain", cur: -1, total: 0, onstep: null, guess: null, R: null };
   const board = h("div", { class: "sim-board" }), stageBox = h("div", { class: "sim-stage" }), insp = h("div", { class: "sim-insp" });
   const title = h("div", { class: "sim-title", "aria-live": film ? null : "polite" }), say = h("p", { class: "sim-say" }), inB = h("div", { class: "io in" }), outB = h("div", { class: "io out" }), extra = h("div", { class: "sim-extra" });
-  const grid = h("div", { class: "io-grid" }, h("section", { "aria-label": "Input of this block" }, h("h4", {}, "Input"), inB), h("section", { "aria-label": "Output of this block" }, h("h4", {}, "Output"), outB)); insp.append(title, say, grid, extra);
+  const grid = h("div", { class: "io-grid" }, h("section", { "aria-label": "Input of this block" }, h("h4", { role: "heading", "aria-level": "3" }, "Input"), inB), h("section", { "aria-label": "Output of this block" }, h("h4", { role: "heading", "aria-level": "3" }, "Output"), outB)); insp.append(title, say, grid, extra);
   const bar = h("div", { class: "sim-bar" }), body = h("div", { class: "sim-body" }, stageBox, insp);
   root.replaceChildren(board, film ? "" : bar, body);
   let refs = {};
@@ -383,7 +384,7 @@ export function createPlayer(root, env, opts = {}) {
     const s = P.steps[i], cs = P.cs, R = P.R; P.cur = i;
     const [k, kn] = KIND[s.kind];
     title.className = `sim-title ${cs.sys}`;
-    title.replaceChildren(badge(s), h("div", {}, h("span", { class: "st-n" }, s.node === "api" ? "Frozen perception API, shared component" : `Block ${s.n} of the architecture`), h("h3", {}, s.title)), h("span", { class: `kind ${k}` }, s.skipped ? "Skipped for your own question" : film ? kn.split(",")[0] : kn));
+    title.replaceChildren(badge(s), h("div", {}, h("span", { class: "st-n" }, s.node === "api" ? "Frozen perception API, shared component" : `Block ${s.n} of the architecture`), h("h3", { role: "heading", "aria-level": "2" }, s.title)), h("span", { class: `kind ${k}` }, s.skipped ? "Skipped for your own question" : film ? kn.split(",")[0] : kn));
     say.textContent = P.mode === "tech" ? s.tech : s.plain; grid.classList.toggle("wide", !!s.wide);
     inB.replaceChildren(...s.in().filter(Boolean)); outB.replaceChildren(...s.out().filter(Boolean));
     extra.replaceChildren(...(film ? [] : [s.ms ? h("p", { class: "small muted" }, `This block took ${s.ms >= 1000 ? `${(s.ms / 1000).toFixed(1)} s` : `${s.ms.toFixed(0)} ms`} in the recorded run on an H100 NVL.`) : null, s.guess ? guessTool() : null, s.settings ? settingsTool(cs) : null, s.editable ? lineEditor(cs) : null, s.breakable ? breakTool(cs) : null, s.threshold ? thresholdTool(cs) : null].filter(Boolean)));
@@ -419,8 +420,8 @@ export function createPlayer(root, env, opts = {}) {
   }
   const seek = T => { P.fresh = false; render(T); ui(); };
   let last = 0, raf = 0;
-  const loop = now => { if (!P.playing) return; const dt = Math.min(.1, (now - last) / 1000); last = now; render(P.T + dt * P.speed); if (P.T >= P.total) return pause(); raf = requestAnimationFrame(loop); };
-  function play() { if (P.playing || !P.steps.length) return; if (P.fresh || P.T >= P.total - .01) { P.cur = -1; P.T = 0; } P.fresh = false; P.playing = true; ui(); if (!film && !document.fullscreenElement) { const r = root.getBoundingClientRect(); if (r.top < 60 || r.top > innerHeight * .3) scrollBy({ top: r.top - 72, behavior: "smooth" }); } last = performance.now(); raf = requestAnimationFrame(loop); }
+  const loop = now => { if (!P.playing) return; const dt = Math.min(.1, (now - last) / 1000); last = now; render(P.T + dt * P.speed); if (P.T >= P.total) { pause(); if (P.onend) P.onend(); return; } raf = requestAnimationFrame(loop); };
+  function play() { if (P.playing || !P.steps.length) return; if (P.fresh || P.T >= P.total - .01) { P.cur = -1; P.T = 0; } P.fresh = false; P.playing = true; ui(); if (!film && !P.noscroll && !document.fullscreenElement) { const r = root.getBoundingClientRect(); if (r.top < 60 || r.top > innerHeight * .3) scrollBy({ top: r.top - 72, behavior: "smooth" }); } last = performance.now(); raf = requestAnimationFrame(loop); }
   function pause() { P.playing = false; cancelAnimationFrame(raf); ui(); }
   const idx = () => { let i = 0, a = 0; while (i < P.steps.length - 1 && P.T >= a + P.steps[i].dur - 1e-6) { a += P.steps[i].dur; i++; } return i; };
   const endOf = i => startOf(i) + P.steps[i].dur * .999;
@@ -529,37 +530,60 @@ export async function mountHow(root, env, params) {
   const SYS = {
     router: { n: "A", t: "Decidable router", q: "Which one? Where counting matters.", d: "For sentences such as “the fifth peach from the top of the sixth column”. A decidable check chooses whether plain code or a language model writes the program." },
     guard: { n: "B", t: "Spec-Guard", q: "Can this answer be trusted?", d: "For sentences that point to one object. Checks look at the program and at its answer, and replace it with the detector’s when something is off." } };
-  let sys = params.get("sys") === "guard" ? "guard" : "router", view = params.get("view") === "all" ? "all" : "one";
-  const tabs = h("div", { class: "sys", role: "tablist", "aria-label": "Architecture" }), chips = h("div", { class: "case-chips", role: "group", "aria-label": "Example questions" }), qline = h("p", { class: "sim-q" }), watch = h("p", { class: "sim-watch", hidden: true }), note = h("p", { class: "small muted sim-rule" }), own = h("div", { class: "own" });
+  let sys = params.get("sys") === "guard" ? "guard" : "router", view = ["all", "cmp"].includes(params.get("view")) ? params.get("view") : "one", auto = 0;
+  const tabs = h("div", { class: "sys", role: "tablist", "aria-label": "Architecture" }), chips = h("div", { class: "case-chips", role: "group", "aria-label": "Example questions" }), qline = h("p", { class: "sim-q" }), watch = h("p", { class: "sim-watch", hidden: true }), note = h("p", { class: "small muted sim-rule" }), own = h("div", { class: "own anchor", id: "own" });
   const simRoot = h("div", { class: "sim" }), press = (g, v) => $$("button", g).forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === v)));
   const seg = (name, opts, cur, fn) => { const g = h("div", { class: "seg", role: "group", "aria-label": name }, ...opts.map(([v, t]) => h("button", { type: "button", "data-v": v, "aria-pressed": String(v === cur), onclick: () => { press(g, v); fn(v); } }, t))); return g; };
-  const modeSeg = seg("Explanation", [["plain", "Plain words"], ["tech", "Technical"]], "plain", v => pl.setMode(v)), viewSeg = seg("What to show", [["one", "One question"], ["all", "Whole test set"]], view, v => setView(v));
-  const err = h("div", { role: "alert" }), one = h("div", {}), FV = flowView(flow, async spec => { setView("one"); await go(spec, true); });
-  const full = h("button", { type: "button", class: "btn sm", title: "Fill the screen, for a projector" }, "Full screen"), link = h("button", { type: "button", class: "btn sm" }, "Copy link");
-  const panel = h("div", { class: "panel sim-panel" }, h("div", { class: "sim-top" }, viewSeg, h("div", { class: "sim-tools" }, modeSeg, link, full)), one, FV.el);
-  one.append(h("div", { class: "sim-qs" }, qline, watch, note), chips, err, simRoot, own);
+  const modeSeg = seg("Explanation", [["plain", "Plain words"], ["tech", "Technical"]], "plain", v => pl.setMode(v)), viewSeg = seg("What to show", [["one", "One question"], ["cmp", "Side by side"], ["all", "Whole test set"]], view, v => setView(v));
+  const err = h("div", { role: "alert" }), one = h("div", {}), openOne = async spec => { setView("one"); await go(spec, true); }, FV = flowView(flow, openOne), CV = compareView(E, openOne), run = h("div", {}), qs = h("div", { class: "sim-qs" }, qline, watch, note);
+  const full = h("button", { type: "button", class: "btn sm", title: "Fill the screen, for a projector" }, "Full screen"), link = h("button", { type: "button", class: "btn sm", title: "The link keeps the question and every setting" }, "Copy link"), all = h("button", { type: "button", class: "btn sm", "aria-pressed": "false", title: "Run every example of both systems, one after another, for an unattended screen" }, "Play all");
+  const panel = h("div", { class: "panel sim-panel" }, h("div", { class: "sim-top" }, viewSeg, h("div", { class: "sim-tools" }, modeSeg, all, link, full)), one, FV.el);
+  run.append(simRoot, h("p", { class: "kbd-hint sim-keys" }, "Keys: Space runs or pauses, the left and right arrows move one block."), own); one.append(qs, chips, err, run, CV.el);
   root.replaceChildren(tabs, panel, h("p", { class: "note sim-proof" }, parity ? proof(parity) : ""));
   full.addEventListener("click", () => document.fullscreenElement ? document.exitFullscreen() : panel.requestFullscreen && panel.requestFullscreen().catch(() => {}));
   if (!document.fullscreenEnabled) full.hidden = true;
   document.addEventListener("fullscreenchange", () => { full.textContent = document.fullscreenElement ? "Leave full screen" : "Full screen"; pl.fit(); });
   link.addEventListener("click", async () => { try { await navigator.clipboard.writeText(location.href); link.textContent = "Copied"; } catch { link.textContent = "Copy the address bar"; } setTimeout(() => (link.textContent = "Copy link"), 1600); });
   const pl = createPlayer(simRoot, env);
-  function setView(v) { view = v; press(viewSeg, v); one.hidden = v === "all"; FV.el.hidden = v !== "all"; modeSeg.hidden = v === "all"; if (v === "all") { pl.pause(); FV.show(sys); history.replaceState(null, "", `#how?sys=${sys}&view=all`); } else if (pl.P.cs) address(pl.P.cs); }
-  const address = c => history.replaceState(null, "", c.custom || c.edited || (c.cell && c.cell !== "c5_ds") ? "#how" : `#how?sys=${c.sys}&row=${encodeURIComponent(c.id)}`);
+  function setView(v) {
+    view = v; press(viewSeg, v); stopAll();
+    one.hidden = v === "all"; FV.el.hidden = v !== "all"; run.hidden = qs.hidden = v === "cmp"; CV.el.hidden = v !== "cmp"; modeSeg.hidden = all.hidden = v !== "one";
+    if (v !== "one") pl.pause();
+    if (v === "all") { FV.show(sys); history.replaceState(null, "", `#how?sys=${sys}&view=all`); } else if (pl.P.cs) { address(pl.P.cs); if (v === "cmp") CV.show(pl.P.cs); }
+  }
+  // the address keeps the question and everything that was changed, so a copied link opens the same run
+  const address = c => {
+    const p = new URLSearchParams({ sys: c.sys, row: c.id }), e = c.edit || {};
+    for (const k of ["cell", "fault", "tau", "line"]) if (e[k] && !(k === "cell" && e[k] === "c5_ds")) p.set(k, e[k]);
+    if (e.custom) p.set("q", e.expression);
+    if (view === "cmp") p.set("view", "cmp");
+    history.replaceState(null, "", `#how?${p}`);
+  };
+  const editOf = p => { const e = {}; for (const k of ["cell", "fault", "line"]) if (p.get(k)) e[k] = p.get(k); if (e.fault && !C.BREAK[e.fault]) delete e.fault; if (e.cell && !["c5_ds", "c5_q7", "c1_ds"].includes(e.cell)) delete e.cell; const t = +p.get("tau"); if (t > TAU && t < 1) e.tau = t; if (p.get("q") && e.line) Object.assign(e, { custom: true, expression: p.get("q").slice(0, 200) }); return Object.keys(e).length ? e : null; };
+  /* every example of both systems in turn, until someone presses a control */
+  function stopAll() { clearTimeout(auto); auto = 0; all.setAttribute("aria-pressed", "false"); all.textContent = "Play all"; }
+  all.addEventListener("click", () => { if (auto) { stopAll(); pl.pause(); return; } auto = 1; all.setAttribute("aria-pressed", "true"); all.textContent = "Stop"; pl.play(); });
+  pl.P.onend = () => { if (!auto) return; auto = setTimeout(async () => {
+    const ids = $$("button[data-k]", chips).map(b => b.dataset.k), k = ids.indexOf(pl.P.cs.id) + 1;
+    if (k < ids.length) await go(toSpec(sys, ids[k]), true); else { await setSys(sys === "router" ? "guard" : "router", null, true); pl.play(); }
+  }, 3500); };
+  panel.addEventListener("pointerdown", e => { if (auto && !all.contains(e.target)) stopAll(); });
   pl.P.onload = c => {
     const known = (c.sys === "guard" ? cases.guard.map(x => ({ ...x, k: `${x.split}:${x.index}` })) : cases.router.map(x => ({ ...x, k: x.id }))).find(x => x.k === c.id), plain = !c.custom && !c.edited && (!c.cell || c.cell === "c5_ds");
     qline.replaceChildren(`“${c.expression}”`); const tip = plain && known ? known.watch : ""; watch.textContent = tip; watch.hidden = !tip;
     note.textContent = c.custom ? "Your own question. Everything after the detector is computed now, in your browser." : c.fault ? "The same question, with the program you damaged." : c.tau ? `The same question, with the detector threshold at ${c.tau.toFixed(2)} instead of 0.40. A what-if, not a reported result.` : c.edited ? "The same picture and sentence, with the line you changed." : c.cell && c.cell !== "c5_ds" ? `The same question, with prompt ${c.level} and ${CODER[c.coder]}; archived run.` : known ? `Real test question; ${known.rule}.` : "Real test question from the archived run.";
-    $$("button[data-k]", chips).forEach(b => b.setAttribute("aria-pressed", String(b.dataset.k === c.id && plain))); ownForm(c); if (view === "one") address(c);
+    $$("button[data-k]", chips).forEach(b => b.setAttribute("aria-pressed", String(b.dataset.k === c.id && plain))); ownForm(c); if (view !== "all") address(c); if (view === "cmp") CV.show(c);
   };
   const go = async (spec, auto) => { err.replaceChildren(); try { await pl.load(spec, auto); } catch (e) { err.replaceChildren(h("p", { class: "notice err" }, `This example could not be loaded: ${e.message}`)); } };
   const toSpec = (s, id) => s === "guard" ? { sys: s, split: id.split(":")[0], index: +id.split(":")[1] } : { sys: s, id };
   async function random(kind) {
     const s = sys, u = s === "router" ? `/api/rows?${kind}&limit=1&offset=` : `/api/refcoco/rows?${kind}&limit=1&offset=`;
-    const n = (await E.api(u + 0)).total, r = (await E.api(u + Math.floor(Math.random() * n))).rows[0];
+    const n = (await E.api(u + 0)).total; let r = null;
+    for (let k = 0; k < 20 && !(r && polite(r.expression || r.query)); k++) r = (await E.api(u + Math.floor(Math.random() * n))).rows[0];
     if (r) await go(s === "router" ? { sys: s, id: r.id } : { sys: s, split: new URLSearchParams(kind).get("split"), index: r.index }, true);
   }
-  function setSys(s, id) {
+  function setSys(s, id, keep, edit) {
+    if (!keep) stopAll();
     sys = s; $$("button", tabs).forEach(b => b.setAttribute("aria-selected", String(b.dataset.v === s)));
     const list = s === "router" ? cases.router.map(c => ({ ...c, k: c.id })) : cases.guard.map(c => ({ ...c, k: `${c.split}:${c.index}` }));
     const kinds = s === "router" ? [["category=ordinal", "a counting question"], ["category=multi", "an “every …” question"], ["category=single", "a single object"], ["category=ordinal&outcome=router_wrong", "one it gets wrong"]]
@@ -567,7 +591,7 @@ export async function mountHow(root, env, params) {
     const sel = h("select", { "aria-label": "Kind of random question" }, ...kinds.map(([v, t]) => h("option", { value: v }, t)));
     chips.replaceChildren(...list.map(c => h("button", { type: "button", class: "cc", "data-k": c.k, title: c.rule, onclick: () => go(toSpec(s, c.k), true) }, c.label)), h("span", { class: "rnd" }, h("button", { type: "button", class: "cc rndb", onclick: () => random(sel.value).catch(e => err.replaceChildren(h("p", { class: "notice err" }, e.message))) }, "Random:"), sel));
     if (view === "all" && !id) { FV.show(s); history.replaceState(null, "", `#how?sys=${s}&view=all`); }
-    return go(toSpec(s, id || list[0].k), false);
+    return go({ ...toSpec(s, id || list[0].k), ...(edit ? { edit } : {}) }, false);
   }
   tabs.append(...Object.entries(SYS).map(([k, s]) => h("button", { type: "button", role: "tab", "data-v": k, "aria-selected": "false", onclick: () => setSys(k) }, h("span", { class: "sys-n" }, s.n), h("span", {}, h("b", {}, s.t), h("em", {}, s.q), h("small", {}, s.d)))));
 
@@ -588,8 +612,13 @@ export async function mountHow(root, env, params) {
         h("p", {}, "The ", k2, ` ${noun} from the `, s2, " ", unit, tail), h("div", { class: "own-r" }, say, h("button", { type: "submit", class: "btn primary" }, "Run my question"))));
     sync();
   }
-  const want = params.get("row"); if (view === "all") setView("all"); setSys(sys, want || null);
-  return { pl, stop: () => pl.pause(), open: p => { const s = p.get("sys") === "guard" ? "guard" : "router", r = p.get("row"), v = p.get("view"); if (r) { if (view === "all") setView("one"); if (!pl.P.cs || pl.P.cs.id !== r) setSys(s, r); } else if (p.get("sys")) { if (s !== sys) setSys(s); if (v === "all" && view !== "all") setView("all"); } } };
+  const want = params.get("row"); if (view !== "one") setView(view); setSys(sys, want || null, false, want ? editOf(params) : null);
+  return { pl, stop: () => { stopAll(); pl.pause(); }, open: p => {
+    const s = p.get("sys") === "guard" ? "guard" : p.get("sys") === "router" ? "router" : null, r = p.get("row"), v = ["all", "cmp"].includes(p.get("view")) ? p.get("view") : "one", e = r ? editOf(p) : null;
+    if (!s && !r) return;                              // a link to another part of the page: leave the simulator as it is
+    const turn = v !== view; if (turn) setView(v);
+    if (r ? !pl.P.cs || pl.P.cs.id !== r || e || pl.P.cs.edited || (pl.P.cs.cell && pl.P.cs.cell !== "c5_ds") : s !== sys) return setSys(s || (/^test:/.test(r) ? "router" : "guard"), r, false, e);
+  } };
 }
 function proof(p) {
   const n = x => x.toLocaleString("en"), a = p.router, b = p.spec_guard, c = p.figure_order;

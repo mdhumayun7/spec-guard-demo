@@ -16,8 +16,9 @@ This site is the Spec-Guard demo interface without a server or a GPU. Every page
 runs of the dissertation, exported by `deploy/export_static.py`. "How it works" runs the two architecture
 figures of the dissertation block by block on real test pictures: model outputs are replayed from the archived runs, and
 the rules between them are computed in the browser and checked against every archived row. The same figures can show the
-whole test set, with the number of questions on every arrow. The page also holds two narrated videos, a reference of every
-block and a glossary. The test set explorer covers OpenRef, RefCOCO, RefCOCO+ and RefCOCOg with every
+whole test set, with the number of questions on every arrow. One question can also be put side by side for every system. The page also holds two narrated videos with Hindi
+subtitles, a reference of every block and a glossary. On the live demo page visitors can draw the box themselves and compare
+it with the systems, and the findings sort every wrong answer by what went wrong. The test set explorer covers OpenRef, RefCOCO, RefCOCO+ and RefCOCOg with every
 archived program and property test; Results, Findings and Models show every reported number with its source. The live demo, which runs
 the code models and SAM 3 on a new image, needs about 54 GB of GPU memory and is shown only from the
 SVNIT cluster.
