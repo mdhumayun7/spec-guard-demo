@@ -1,0 +1,32 @@
+{
+ "note": "What each system checks, when, and what happens when a check fails. Read from the papers named under the table on 23 December 2026; the two right-hand columns describe this work. A cell says what the paper describes; a system may do more than its paper states.",
+ "systems": [
+  {"id": "viper", "name": "ViperGPT", "where": "ICCV 2023"},
+  {"id": "proptest", "name": "PropTest", "where": "Findings of EMNLP 2024"},
+  {"id": "viro", "name": "VIRO", "where": "arXiv 2601.12781, 2026"},
+  {"id": "guard", "name": "Spec-Guard", "where": "this work, system B", "own": true},
+  {"id": "router", "name": "Decidable router", "where": "this work, system A", "own": true}
+ ],
+ "rows": [
+  {"t": "Who writes the program", "viper": "A closed code model (GPT-3 Codex).", "proptest": "Open code and language models, 7B to 34B.", "viro": "A 72B open model by default (Qwen2.5-72B). 8B and GPT-4o were also tried.", "guard": "Open code models of 7B to 16B.", "router": "Plain code, when a rule can read the question. Otherwise a 7B code model."},
+  {"t": "Checked before the program runs", "viper": "Nothing.", "proptest": "Nothing. The test is shown to the code model while it writes.", "viro": "Syntax, variables, argument types, operator names, output format. The model gets the message and corrects the program.", "guard": "The text parses, has the right function, and can return a region (G1).", "router": "The question itself: can a rule read it, and is every part of the rule’s reading in the sentence?"},
+  {"t": "Checked on the way", "viper": "Nothing.", "proptest": "Nothing.", "viro": "The output of every operator, right after it runs.", "guard": "Nothing. The checks look at the final region.", "router": "Nothing."},
+  {"t": "Checked on the answer", "viper": "Nothing.", "proptest": "A test written by a language model, for example that the box holds the named object.", "viro": "Nothing further is described.", "guard": "Not the whole picture (G4), and a property test. The idea of the test is from PropTest.", "router": "Nothing. The answer may be empty."},
+  {"t": "Does a check need a model?", "viper": "No checks.", "proptest": "Yes, the test asks vision models.", "viro": "Partly. CLIP judges what was found; relations are tested by geometry and by depth values.", "guard": "G1 and G4: no. The property test: yes.", "router": "No. The check is a rule with a plain yes or no."},
+  {"t": "When a check fails", "viper": "No checks.", "proptest": "A detector answers instead (GLIP).", "viro": "The run stops, and the answer is “no target”.", "guard": "The detector answers with its best box for the whole sentence.", "router": "A language model writes the program for the original sentence."},
+  {"t": "Can it answer “nothing here”?", "viper": "Not by design.", "proptest": "No. The prompt forbids an empty answer.", "viro": "Yes. This is its main point.", "guard": "No. It always gives one box.", "router": "Yes. An empty set."},
+  {"t": "Can it return several objects?", "viper": "One region on this task.", "proptest": "One region on this task.", "viro": "One box or none.", "guard": "One box.", "router": "Yes. A set of boxes."},
+  {"t": "Counting", "viper": "Left to the generated code.", "proptest": "Left to the generated code.", "viro": "An operator that takes the object at a given rank.", "guard": "Left to the generated code.", "router": "Fixed code groups the boxes into rows or columns, then counts inside one of them."},
+  {"t": "Training", "viper": "None.", "proptest": "None.", "viro": "None.", "guard": "None.", "router": "None."}
+ ],
+ "numbers": [
+  {"t": "RefCOCO testA, accuracy", "viro": 71.9, "guard": "refcoco_testA", "who": "VIRO with a 72B program writer and GroundingDINO; Spec-Guard with DeepSeek-Coder-V2-Lite and SAM 3 (E23)."},
+  {"t": "RefCOCO testB, accuracy", "viro": 60.8, "guard": "refcoco_testB", "who": "The same two systems on testB (E24)."},
+  {"t": "gRefCOCO testA, “nothing here” said when nothing matches", "viro": 50.2, "router": "grefcoco_none", "who": "VIRO against the decidable router (E30), with crashed programs not counted as correct."}
+ ],
+ "sources": [
+  {"t": "Surís, Menon, Vondrick. ViperGPT: Visual Inference via Python Execution for Reasoning. ICCV 2023.", "u": "https://arxiv.org/abs/2303.08128"},
+  {"t": "Koo, Yang, Cascante-Bonilla, Ray, Ordonez. PropTest: Automatic Property Testing for Improved Visual Programming. Findings of EMNLP 2024.", "u": "https://arxiv.org/abs/2403.16921"},
+  {"t": "Park, Kwon, Kwak, Ok. VIRO: Robust and Efficient Neuro-Symbolic Reasoning with Verification for Referring Expression Comprehension. arXiv 2601.12781, 2026.", "u": "https://arxiv.org/abs/2601.12781"}
+ ]
+}

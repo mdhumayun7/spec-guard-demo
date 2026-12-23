@@ -257,3 +257,27 @@ export function startTour(E, sim) {
   }
   T = { close }; document.addEventListener("keydown", esc); document.body.append(box); show(0); next.focus({ preventScroll: true });
 }
+
+/* ------------------------------------------------------------------ the closest published systems */
+/** What each system checks, when, and what happens when a check fails (related.json, read from the papers). */
+export async function mountRelated(root, E) {
+  const { h, f2 } = E, [d, R] = await Promise.all([fetch(new URL("related.json", import.meta.url)).then(r => { if (!r.ok) throw new Error("The comparison could not be loaded."); return r.json(); }), E.summary()]);
+  const sg = (split, exp) => (R.refcoco.specguard.find(x => x.exp === exp && x.split === split && /^DeepSeek-Coder-V2-Lite(, C5)?$/.test(x.generator)) || {}).both, P = R.phase2b || {};
+  const own = { refcoco_testA: sg("RefCOCO testA", "E23"), refcoco_testB: sg("RefCOCO testB", "E24"), grefcoco_none: P.absence && P.absence.testA.no_target_acc_errors_excluded };
+  const val = v => typeof v === "number" ? v : own[v], num = v => val(v) == null ? "" : f2(val(v), typeof v === "number" ? 1 : 2);
+  const head = (what, kids) => h("thead", {}, h("tr", {}, h("th", { scope: "col" }, h("span", { class: "sr" }, what)), ...kids));
+  const S = d.systems, wide = h("table", { class: "tbl rel" }, head("What is compared", S.map(s => h("th", { scope: "col", class: s.own ? "own" : "" }, h("b", {}, s.name), h("span", {}, s.where)))),
+    h("tbody", {}, ...d.rows.map(r => h("tr", {}, h("th", { scope: "row" }, r.t), ...S.map(s => h("td", { class: s.own ? "own" : "", "data-s": s.name }, r[s.id]))))));
+  const only = S.filter(s => ["viro", "guard", "router"].includes(s.id));
+  const nums = h("table", { class: "tbl rel-n" }, head("Test set", [...only.map(s => h("th", { scope: "col", class: "n" }, s.name)), h("th", { scope: "col" }, "What was measured")]),
+    h("tbody", {}, ...d.numbers.map(r => h("tr", {}, h("th", { scope: "row" }, r.t), ...only.map(s => h("td", { class: "n" }, r[s.id] === undefined ? h("span", { class: "muted" }, "not run") : `${num(r[s.id])}%`)), h("td", { class: "small muted" }, r.who)))));
+  root.replaceChildren(
+    h("p", { class: "note", style: "margin:0 0 12px" }, "All five write or choose a program for the sentence and train nothing. They differ in what is checked, when, and what happens after a failed check."),
+    h("div", { class: "scroll rel-s" }, wide),
+    h("div", { class: "cols2 rel-x" },
+      h("div", {}, h("h3", {}, "What this work adds"), h("ul", { class: "ul" }, h("li", {}, "A check on the question before any program exists, with a plain yes or no and no model."), h("li", {}, "Two checks of a program that need no model either: can it return a region, and is the answer more than the whole picture. The property test and the detector as a fallback follow PropTest."), h("li", {}, "Rows and columns are found and counted by fixed code."))),
+      h("div", {}, h("h3", {}, "What VIRO does that this work does not"), h("ul", { class: "ul" }, h("li", {}, "It checks the output of every step, not only the end."), h("li", {}, "It sends a faulty program back to the language model to be corrected."), h("li", {}, "It reports more correct “nothing here” answers than the router (last table)."))))
+    , h("h3", { class: "rel-h" }, "Published numbers beside ours"), h("div", { class: "scroll" }, nums),
+    h("p", { class: "note" }, "VIRO’s numbers are those its authors report (Table 2). The program writers and the detectors differ and the systems were not run side by side here, so a gap in either direction is not evidence that one method is better."),
+    h("details", { class: "src-d" }, h("summary", {}, "Sources"), h("ul", { class: "ul" }, ...d.sources.map(s => h("li", {}, h("a", { href: s.u, rel: "noopener", target: "_blank" }, s.t)))), h("p", { class: "note" }, d.note)));
+}

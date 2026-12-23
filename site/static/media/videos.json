@@ -2,6 +2,63 @@
  "note": "Filmed from the simulator by deploy/media/render_films.py. The narration text is ours; the voice is synthetic (Kokoro-82M, Apache 2.0).",
  "films": [
   {
+   "key": "short",
+   "file": "short.mp4",
+   "poster": "short.jpg",
+   "title": "Both systems, the short version",
+   "about": "One counting question through the decidable router, one wrong program caught by Spec-Guard, and what both are worth on the test sets.",
+   "seconds": 146,
+   "mb": 15.5,
+   "chapters": [
+    {
+     "t": 0.0,
+     "title": "Introduction",
+     "text": "Ask a vision model for one thing in a picture, and it gives you a box, but no reason. Here a short program finds the answer, and checks decide whether to trust it. There are two systems."
+    },
+    {
+     "t": 12.21,
+     "title": "A. The decidable router",
+     "text": "The first is the decidable router: the fifth peach from the top of the sixth column from the left. A language model rewrites the sentence into one fixed pattern. A rule reads it."
+    },
+    {
+     "t": 26.71,
+     "title": "The decidable check",
+     "text": "Then the check, with a plain yes or no: is every part of that reading really in the sentence? Yes. So ordinary code writes the program. The program asks the detector for every peach, and thirty boxes come back. They are grouped into columns. Then it counts from the top, to five."
+    },
+    {
+     "t": 48.16,
+     "title": "The answer, with its program",
+     "text": "That is the answer, and every step can be read. If the check says no, a language model writes the program instead."
+    },
+    {
+     "t": 58.83,
+     "title": "B. Spec-Guard",
+     "text": "The second system is Spec-Guard, for sentences like: black van in front of cab.   Here a language model always writes the program, and this one has the relation the wrong way round. A static check reads it before it runs. It is well formed, so it may run. It returns the cab. No error, just the wrong answer."
+    },
+    {
+     "t": 85.34,
+     "title": "The check that catches it",
+     "text": "Now the answer is checked. A test written from the sentence asks: is there a van in this box? No. So the detector answers with the whole sentence. And the final answer is the van."
+    },
+    {
+     "t": 101.78,
+     "title": "What the checks are worth",
+     "text": "On 5,095 untouched questions the checks lift the programs from 48.62 to 64.61 percent. The detector alone reaches 67.85."
+    },
+    {
+     "t": 118.36,
+     "title": "What the router is worth",
+     "text": "On counting questions the router scores 74.61, and Qwen3-VL-8B 41.93. That lead belongs to the wording of this benchmark. On sentences written by people the router gets 41.08, and the detector alone 45.86. Nothing was trained, and every wrong answer is on the site. Run any block yourself."
+    }
+   ],
+   "captions": [
+    [
+     "hi",
+     "Hindi"
+    ]
+   ]
+  },
+  {
    "key": "router",
    "file": "router.mp4",
    "poster": "router.jpg",

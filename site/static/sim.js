@@ -5,7 +5,7 @@
 //   "archived"  output of a model (SAM 3, the code models, Qwen3-VL-8B), read from the archived run
 //   "computed"  a rule that runs here, in the browser (sim-core.js, checked by deploy/check_sim.mjs)
 // The picture is a pure function of the time (render), so the same code plays, steps, scrubs and is
-// filmed for the two videos (deploy/media/render_films.py).
+// filmed for the videos (deploy/media/render_films.py).
 
 import * as C from "./sim-core.js";
 import * as A from "./arch.js";
@@ -143,9 +143,10 @@ function routerSteps(cs) {
       in: () => [box("Template t", h("table", { class: "chk plain" }, h("tbody", {}, h("tr", {}, h("td", {}, "object"), h("td", {}, h("span", { class: "mk-noun" }, t.noun))),
         ...t.clauses.map(([s, k, u], i) => h("tr", {}, h("td", {}, i || !u ? "count" : `${u}`), h("td", {}, h("span", { class: "mk-num" }, NTH(k)), " from the ", h("span", { class: "mk-side" }, s)))))))],
       out: () => [box(["Program z", h("sub", {}, "T")], code(src, "lines", .22, .78))], layer: () => [] });
-    push({ id: "find", node: "api", fn: ["find"], edges: ["zT"], also: ["I"], dur: 5.4, kind: "archived", title: "find(): look for the object", short: "find()", val: found ? plural(boxCap, "box") : "not stored", ms: cs.ms && cs.ms.execution, threshold: !film && !custom && !!(cs.full && cs.full.s.length),
+    push({ id: "find", node: "api", fn: ["find"], edges: ["zT"], also: ["I"], dur: 5.4, kind: cs.photo ? "browser" : "archived", title: "find(): look for the object", short: "find()", val: found ? plural(boxCap, "box") : "not stored", ms: cs.ms && cs.ms.execution, threshold: !film && !custom && !!(cs.full && cs.full.s.length),
       plain: `The program asks the detector for every “${t.noun}” in the picture. It draws a box around each one it is confident about.`,
-      tech: "SAM 3 (facebook/sam3) with the noun as its text prompt. Boxes with a score of at least 0.40 are kept, a threshold chosen on the OpenRef dev split. These are the archived boxes of the test run.",
+      tech: cs.photo ? "In the reported system SAM 3 answers this call. It needs a GPU, so here a small detector (YOLOX-s, 80 kinds of object) found the boxes a moment ago in your browser. It misses more, so this run says nothing about the reported scores."
+        : "SAM 3 (facebook/sam3) with the noun as its text prompt. Boxes with a score of at least 0.40 are kept, a threshold chosen on the OpenRef dev split. These are the archived boxes of the test run.",
       in: () => [box("Call", mono(`find("${t.noun}")`), h("p", { class: "small muted" }, tau === TAU ? "on the whole picture I" : `on the whole picture I, with your threshold ${f2(tau)}`))],
       out: () => [box("Result", found ? at(.7, h("p", { class: "bignum" }, h("b", {}, boxCap), boxCap === 1 ? "box" : "boxes")) : h("p", {}, "The detections for this word were not stored.")),
         found && det.s.length ? at(.78, h("p", { class: "small muted" }, `Confidence between ${f2(Math.min(...det.s))} and ${f2(Math.max(...det.s))}.`)) : null],
@@ -168,7 +169,7 @@ function routerSteps(cs) {
     if (run && run.seq) {
       const u = run.side1 ? (horizontal(run.side1) ? "column" : "row") : "picture", k = run.k, ok = !!run.answer;
       push({ id: "order", node: "api", fn: ["order_from"], edges: [], dur: 5.6, kind: "computed", title: "order_from(): count", short: "order_from()", val: ok ? `the ${NTH(k)}` : "nothing",
-        plain: `Inside that ${u} the boxes are counted from the ${run.side2}. ${ok ? `Number ${k} is the one the sentence asks for.` : `There are only ${run.seq.length}, so there is no number ${k}.`}`,
+        plain: `${run.side1 ? `Inside that ${u} the` : "The"} boxes are counted from the ${run.side2}. ${ok ? `Number ${k} is the one the sentence asks for.` : `There are only ${run.seq.length}, so there is no number ${k}.`}`,
         tech: "order_from() sorts by box centre from the named side; the program then takes one element of that list, or returns None when the list is too short. It never guesses.",
         in: () => [box("Boxes", h("p", {}, `${plural((run.line || found).length, "box")} ${run.line ? `in the chosen ${u}` : "in the picture"}`)), box("Count from", h("p", {}, "the ", h("span", { class: "mk-side" }, run.side2)))],
         out: () => [box("Counting", h("ol", { class: "tally" }, ...run.seq.slice(0, 14).map((_, j) => at(.18 + .5 * j / Math.min(14, Math.max(k, 1)), h("li", { class: j === k - 1 ? "hit" : "" }, j + 1)))),
@@ -335,7 +336,7 @@ async function loadGuard(split, index, edit) {
 export { loadRouter, loadGuard, data };
 
 /* ------------------------------------------------------------------ the player */
-const KIND = { given: ["given", "Input"], archived: ["archived", "Model output, from the archived run"], computed: ["computed", "Rule, computed in your browser"], rule: ["computed", "Rule, no model"], result: ["result", "Result"] };
+const KIND = { given: ["given", "Input"], browser: ["archived", "Small detector, run in your browser"], archived: ["archived", "Model output, from the archived run"], computed: ["computed", "Rule, computed in your browser"], rule: ["computed", "Rule, no model"], result: ["result", "Result"] };
 
 export function createPlayer(root, env, opts = {}) {
   E = env;
@@ -354,7 +355,7 @@ export function createPlayer(root, env, opts = {}) {
     board.className = `sim-board ${sys}`; board.replaceChildren(h("div", { class: "sch-wrap" }, P.R.svg)); refs.wrap = board.firstChild; A.measure(P.R);
   }
   function drawStage(cs) {
-    const img = cs.src ? h("img", { src: cs.src, alt: `Test image for “${cs.expression}”`, draggable: "false" }) : h("div", { class: "empty" }, "This picture is not stored here. The boxes are drawn at their true positions.");
+    const img = cs.src ? h("img", { src: cs.src, alt: cs.photo ? "Your picture" : `Test image for “${cs.expression}”`, draggable: "false" }) : h("div", { class: "empty" }, "This picture is not stored here. The boxes are drawn at their true positions.");
     const [x0, y0, x1, y1] = refs.crop = opts.crop || [0, 0, cs.W, cs.H], cw = x1 - x0, ch = y1 - y0;
     if (opts.crop) Object.assign(img.style, { inset: "auto", width: `${100 * cs.W / cw}%`, height: `${100 * cs.H / ch}%`, left: `${-100 * x0 / cw}%`, top: `${-100 * y0 / ch}%` });
     refs.ov = h("svg", { class: "sov", viewBox: `${x0} ${y0} ${cw} ${ch}`, "aria-hidden": "true" }); refs.scan = h("div", { class: "scan", hidden: true });
@@ -471,7 +472,7 @@ export function createPlayer(root, env, opts = {}) {
   async function load(spec, autoplay, stay) {
     pause(); root.classList.add("loading");
     try {
-      const cs = spec.sys === "guard" ? await loadGuard(spec.split, spec.index, spec.edit) : await loadRouter(spec.id, spec.edit);
+      const cs = spec.cs || (spec.sys === "guard" ? await loadGuard(spec.split, spec.index, spec.edit) : await loadRouter(spec.id, spec.edit));
       if (!P.cs || P.cs.id !== cs.id || cs.custom) P.guess = null;
       cs.film = film; cs.guess = P.guess; P.cs = cs; P.steps = steps(cs);
       if (opts.durs) P.steps.forEach(s => { if (opts.durs[s.id]) s.dur = opts.durs[s.id]; s.map = (opts.maps || {})[s.id] || 0; }); if (opts.outro) P.steps.forEach((s, i) => (s.shut = i === P.steps.length - 1 ? opts.outro : P.steps[i + 1].map ? .42 : 0));
@@ -521,6 +522,28 @@ function flowView(flow, open) {
     if (sys === "guard") { const o = flow.guard.map(c => [c.id, `${c.data}, ${c.level} with ${c.coder}${c.cell === "c5_ds" && c.exp === "E24" ? " (registered)" : ""}`]); head.replaceChildren(sel("Test set, prompt and code model", o, guard)); guard(o[0][0]); }
     else { const o = flow.router.map(c => [c.id, `${c.label} (${n0(c.n)})`]).sort((a, b) => (b[0] === "para") - (a[0] === "para")); head.replaceChildren(sel("Kind of question", o, router)); router(o[0][0]); }
   } };
+}
+
+/** "The third bottle from the left in the second row from the top", put together with menus.
+ *  onrun gets the sentence and the fixed-form line that the rule parser reads. */
+export const layout = boxes => `${plural(C.groupLines(boxes, "top").length, "row")} and ${plural(C.groupLines(boxes, "left").length, "column")}`;
+/** Rows and columns are worth offering first when most places of the grid are taken. */
+export const gridlike = b => { const r = C.groupLines(b, "top").length, c = C.groupLines(b, "left").length; return r > 1 && c > 1 && b.length >= .6 * r * c; };
+export function askForm(env, { noun, boxes }, onrun) {
+  E = env;
+  const { h } = E, rows = C.groupLines(boxes, "top").length, cols = C.groupLines(boxes, "left").length, opt = (v, t, s) => h("option", { value: v, selected: s }, t || v);
+  const nth = (max, s) => h("select", { "aria-label": "Number" }, ...C.ORDINALS.slice(0, Math.max(5, Math.min(20, max))).map((o, i) => opt(o, o, i + 1 === s)));
+  const k2 = nth(Math.max(rows, cols, 8), 2), s2 = h("select", { "aria-label": "Count from" }), unit = h("select", { "aria-label": "Row or column" }, opt("row", "within a row:", true), opt("column", "within a column:"), opt("", "in the whole picture")), k1 = nth(Math.max(rows, cols), 1), s1 = h("select", { "aria-label": "Rows or columns counted from" }), tail = h("span", {}), say = h("p", { class: "line" });
+  const q = () => { const u = unit.value; return { expression: `the ${k2.value} ${noun} from the ${s2.value}${u ? ` in the ${k1.value} ${u} from the ${s1.value}` : ""}`, line: `${u ? `from ${s1.value} {${k1.value}} ${u} ` : ""}from ${s2.value} {${k2.value}} ${noun}` }; };
+  const upd = () => say.replaceChildren(...marked(q().line, noun));
+  const sync = () => { const u = unit.value, o2 = u === "row" ? ["left", "right"] : u === "column" ? ["top", "bottom"] : C.SIDES, o1 = u === "row" ? ["top", "bottom"] : ["left", "right"], a = s2.value, b = s1.value;
+    s2.replaceChildren(...o2.map(x => opt(x, x, x === a))); s1.replaceChildren(...o1.map(x => opt(x, x, x === b))); tail.hidden = !u; tail.children[1].textContent = u; upd(); };
+  [k1, k2, s1, s2].forEach(x => x.addEventListener("change", upd)); unit.addEventListener("change", sync);
+  tail.append(" the ", k1, " ", h("span", {}), " from the ", s1);
+  const f = h("form", { class: "own-f", onsubmit: e => { e.preventDefault(); onrun(q()); } },
+    h("p", {}, "The ", k2, ` ${noun} from the `, s2, " ", unit, tail), h("div", { class: "own-r" }, say, h("button", { type: "submit", class: "btn primary" }, "Run my question")));
+  if (!gridlike(boxes)) unit.value = "";
+  sync(); return f;
 }
 
 /* ------------------------------------------------------------------ the page around the player */
@@ -598,19 +621,9 @@ export async function mountHow(root, env, params) {
   function ownForm(c) {
     if (c.sys !== "router" || !c.full || !c.full.b.length) { own.replaceChildren(); own.hidden = true; return; }
     own.hidden = false; const oid = `${base(c.id)} ${c.full.t}`; if (own._id === oid) return; own._id = oid;
-    const noun = c.full.t, rows = C.groupLines(c.full.b, "top").length, cols = C.groupLines(c.full.b, "left").length, opt = (v, t, s) => h("option", { value: v, selected: s }, t || v);
-    const nth = (max, s) => h("select", { "aria-label": "Number" }, ...C.ORDINALS.slice(0, Math.max(5, Math.min(20, max))).map((o, i) => opt(o, o, i + 1 === s)));
-    const k2 = nth(Math.max(rows, cols, 8), 2), s2 = h("select", { "aria-label": "Count from" }), unit = h("select", { "aria-label": "Row or column" }, opt("row", "within a row:", true), opt("column", "within a column:"), opt("", "in the whole picture")), k1 = nth(Math.max(rows, cols), 1), s1 = h("select", { "aria-label": "Rows or columns counted from" }), tail = h("span", {}), say = h("p", { class: "line" });
-    const sync = () => { const u = unit.value, o2 = u === "row" ? ["left", "right"] : u === "column" ? ["top", "bottom"] : C.SIDES, o1 = u === "row" ? ["top", "bottom"] : ["left", "right"], a = s2.value, b = s1.value;
-      s2.replaceChildren(...o2.map(x => opt(x, x, x === a))); s1.replaceChildren(...o1.map(x => opt(x, x, x === b))); tail.hidden = !u; tail.children[1].textContent = u; upd(); };
-    const q = () => { const u = unit.value; return { expression: `the ${k2.value} ${noun} from the ${s2.value}${u ? ` in the ${k1.value} ${u} from the ${s1.value}` : ""}`, line: `${u ? `from ${s1.value} {${k1.value}} ${u} ` : ""}from ${s2.value} {${k2.value}} ${noun}` }; };
-    const upd = () => say.replaceChildren(...marked(q().line, noun));
-    [k1, k2, s1, s2].forEach(x => x.addEventListener("change", upd)); unit.addEventListener("change", sync);
-    const uw = h("span", {}); tail.append(" the ", k1, " ", uw, " from the ", s1);
-    own.replaceChildren(h("h3", {}, "Ask your own counting question about this picture"), h("p", { class: "small muted" }, `The detector found ${plural(c.full.b.length, noun)} here, in ${plural(rows, "row")} and ${plural(cols, "column")} by the same rule. Pick any of them; the program is written and run in your browser.`),
-      h("form", { class: "own-f", onsubmit: e => { e.preventDefault(); go({ sys: "router", id: c.id, edit: { custom: true, ...q() } }, true); simRoot.scrollIntoView({ block: "start", behavior: E.reduced ? "auto" : "smooth" }); } },
-        h("p", {}, "The ", k2, ` ${noun} from the `, s2, " ", unit, tail), h("div", { class: "own-r" }, say, h("button", { type: "submit", class: "btn primary" }, "Run my question"))));
-    sync();
+    const noun = c.full.t;
+    own.replaceChildren(h("h3", {}, "Ask your own counting question about this picture"), h("p", { class: "small muted" }, `The detector found ${plural(c.full.b.length, noun)} here${gridlike(c.full.b) ? `, in ${layout(c.full.b)} by the same rule` : ""}. Pick any of them; the program is written and run in your browser. You can also `, h("a", { href: "#live?at=photo" }, "count in a picture of your own"), "."),
+      askForm(E, { noun, boxes: c.full.b }, q => { go({ sys: "router", id: c.id, edit: { custom: true, ...q } }, true); simRoot.scrollIntoView({ block: "start", behavior: E.reduced ? "auto" : "smooth" }); }));
   }
   const want = params.get("row"); if (view !== "one") setView(view); setSys(sys, want || null, false, want ? editOf(params) : null);
   return { pl, stop: () => { stopAll(); pl.pause(); }, open: p => {

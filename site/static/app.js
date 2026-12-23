@@ -4,7 +4,9 @@
 
 import { $, $$, NS, reduced, h, esc, f2, sg, pct, STATIC, sget, normq, selKey, api, rcImg, orImg, pyHtml } from "./ui.js";
 import { strip } from "./arch.js";
-import { mountChallenge, mountFails, startTour } from "./extras.js";
+import { mountChallenge, mountFails, mountRelated, startTour } from "./extras.js";
+import { mountPhoto } from "./photo.js";
+import { mountOffline } from "./offline.js";
 import { data as simData } from "./sim.js";
 
 const S = { health: null, version: null, summary: null, examples: [], inited: {} };
@@ -216,7 +218,7 @@ async function loadHealth() {
 
 const VIEWS = ["overview", "how", "live", "explorer", "findings", "results", "models", "about"];
 const TITLES = { overview: "Spec-Guard: visual programs you can check", how: "How it works", live: "Live demo", explorer: "Test set explorer", findings: "Findings", results: "Results", models: "Models", about: "About" };
-let HOW = null;
+let HOW = null, PHOTO = null;
 async function route() {
   let raw = location.hash.slice(1) || "overview";
   if (raw === "main") { $("#main").focus(); return; }
@@ -228,6 +230,7 @@ async function route() {
   document.title = v === "overview" ? TITLES.overview : `${TITLES[v]} | Spec-Guard`;
   const params = new URLSearchParams(qs || "");
   if (v !== "how") { if (HOW) HOW.stop(); $$("#how-films video").forEach(x => x.pause()); }
+  if (v !== "live" && PHOTO) PHOTO.stop();
   const done = ({ overview: initOverview, how: () => initHow(params), findings: initFindings, live: initLive, explorer: () => initExplorer(params), results: initResults, models: initModels, about: initAbout })[v]();
   const at = params.get("at");
   Promise.resolve(done).then(() => setTimeout(reach, 900)).catch(() => {});
@@ -356,8 +359,9 @@ const MODE_NOTE = {
 async function initLive() {
   if (S.inited.live) return;
   S.inited.live = true;
-  subnav("#nav-live", "live", [["run-q", "Run a query"], ["challenge", "You against the systems"]]);
+  subnav("#nav-live", "live", [["run-q", "Run a query"], ["photo", "A picture of your own"], ["challenge", "You against the systems"]]);
   mountChallenge($("#chl"), simEnv());
+  PHOTO = mountPhoto($("#photo-b"), simEnv());
   const off = S.health && S.health.mode === "offline";
   L.rec = STATIC ? await sget("data/recorded.json").catch(() => null) : null;
   L.replay = !!(L.rec && Object.keys(L.rec.runs).length);
@@ -367,7 +371,7 @@ async function initLive() {
     // the replay ignores the settings, so they show what was recorded and cannot be changed
     $$("#opt-writer, #opt-cond, #opt-pt, #opt-vlm, #opt-fb").forEach(x => { x.disabled = true; });
     $("#run").before(h("p", { class: "small muted live-set" }, "The settings above are those of the recorded runs. Changing them needs the live service."));
-    $("#drop-inner").replaceChildren("Choose one of the pictures below", h("br"), h("span", { class: "small muted" }, "A picture of your own needs the live service"));
+    $("#drop-inner").replaceChildren("Choose one of the pictures below", h("br"), h("span", { class: "small muted" }, "A picture of your own: further down this page"));
   } else if (off) {
     $("#live-off").append(h("div", { class: "notice", style: "margin-bottom:20px" },
       h("b", {}, "No GPU is attached, so live queries are switched off. "),
@@ -1344,16 +1348,23 @@ async function initAbout() {
   const file = (t, d, ...links) => h("li", {}, h("div", {}, h("b", {}, t), h("span", {}, d)), h("p", {}, ...links));
   const files = h("ul", { class: "panel files" },
     file("Architecture of Spec-Guard", "Nine numbered blocks, vector drawing.", ...figLinks("fig_pipeline")), file("Architecture of the decidable router", "Seven numbered blocks, vector drawing.", ...figLinks("fig_route")),
+    file("Video: both systems, the short version", "Two and a half minutes, narrated in English, with captions.", h("a", { href: F("media/short.mp4"), download: "short.mp4" }, "MP4"), ", ", h("a", { href: F("media/short.hi.vtt"), download: "short.hi.vtt" }, "Hindi subtitles")),
     file("Video: the decidable router", "Narrated in English, with captions.", h("a", { href: F("media/router.mp4"), download: "router.mp4" }, "MP4"), ", ", h("a", { href: F("media/router.hi.vtt"), download: "router.hi.vtt" }, "Hindi subtitles")), file("Video: Spec-Guard", "Narrated in English, with captions.", h("a", { href: F("media/guard.mp4"), download: "guard.mp4" }, "MP4"), ", ", h("a", { href: F("media/guard.hi.vtt"), download: "guard.hi.vtt" }, "Hindi subtitles")),
     file("Code, prompts and archived results", "The scripts of every experiment beside the files they wrote.", h("a", { href: gh, rel: "noopener", target: "_blank" }, "GitHub")),
     file("Register of experiments and of deviations", "What was planned, what was changed and why.", h("a", { href: `${gh}/blob/main/docs/experiments.md`, rel: "noopener", target: "_blank" }, "Experiments"), ", ", h("a", { href: `${gh}/blob/main/docs/deviations.md`, rel: "noopener", target: "_blank" }, "Deviations")));
+  /* ---- for a talk or an exam */
+  const kit = h("div", { class: "about" },
+    card("Handout", "One sheet, two sides: both figures, two worked examples, the main numbers with their limits, and a QR code to this page.", h("p", {}, h("a", { href: F("files/spec_guard_handout.pdf"), download: "spec_guard_handout.pdf" }, "Download the PDF")),
+      h("p", { class: "qr" }, h("img", { src: F("files/qr.svg"), alt: "QR code with the address of this page", width: "116", height: "116" }), h("span", {}, "The code alone: ", h("a", { href: F("files/qr.png"), download: "spec_guard_qr.png" }, "PNG"), ", ", h("a", { href: F("files/qr.svg"), download: "spec_guard_qr.svg" }, "SVG"), "."))),
+    h("div", { class: "panel pad" }, h("h3", {}, "Without internet"), h("p", {}, STATIC ? "Save a copy in this browser beforehand. Then open the same address in the room, and it works without a connection. Pictures that are not in the copy are replaced by a grey panel." : "The public page can be saved for offline use. This service can also run on a laptop: python deploy/app.py --offline."), h("div", { id: "offline" })),
+    h("div", { class: "panel pad wide" }, h("h3", {}, "In front of a projector"), h("p", {}, "“Presenter view” at the top of the page makes everything larger. In the simulator, “Full screen” fills the wall, Space runs or pauses, the arrow keys move one block, and “Play all” runs every example in turn while nobody is at the keyboard.")));
   /* ---- questions */
   const faq = [
     ["Is a model running on this page?", STATIC ? "No. The page has no server behind it. Rules such as the parser, the checks and the counting run in your browser; what the models said is read from archived runs. Every block in the simulator says which of the two it is." : "Yes, on the Live demo page, when a GPU is attached. Everything else reads archived runs."],
     ["Were the examples picked because they look good?", "No. Each example is the first question, in file order, that meets a rule, and the rule is written under it. The simulator also has a Random button, the explorer lists every question, and the Findings page sorts every wrong answer."],
     ["Why not simply use a vision-language model?", "For naming one object, do. Programs are worth it when the answer has to be explained, when counting follows a fixed form of words, or when “nothing here” has to be a possible answer. The overview shows both sides on the same questions."],
     ["What does “decidable” mean here?", "The check always ends with a plain yes or no, and nobody has to trust a model’s opinion for it. It asks whether a rule can read the rewritten question, and whether every part of it is in the original sentence."],
-    ["Can I try my own picture?", STATIC ? "Not on this public page: a new picture needs the code models and SAM 3 on a GPU. You can ask your own counting question about any test picture with stored detections, at the end of the simulator." : "Yes, on the Live demo page. The picture is processed in memory and not written to disk."],
+    ["Can I try my own picture?", STATIC ? h("span", {}, "Yes, for counting. A small detector runs in your browser and the router’s own rules do the rest: ", h("a", { href: "#live?at=photo" }, "a picture of your own"), ". It is not the reported system, which needs the code models and SAM 3 on a GPU. The picture stays on your device.") : "Yes, on the Live demo page. The picture is processed in memory and not written to disk."],
     ["How do I know that the numbers are right?", `The hypotheses were registered before their runs: ${H.length} are listed on this site, and the ${H.filter(x => !x.holds).length} falsified ones are shown like the rest. Every change of plan is in the register of deviations. The explorer’s answers reproduce the published accuracies, and the archived files carry checksums.`]];
   const qa = h("div", { class: "faq" }, ...faq.map(([q, a]) => h("details", {}, h("summary", {}, q), h("p", {}, a))));
   /* ---- technical */
@@ -1376,11 +1387,13 @@ async function initAbout() {
     ...sec("short", "The work in short", null, short),
     ...sec("data", "Test sets", "All results come from public test sets. No model was trained on them, or on anything else, for this work.", D),
     ...sec("files", "Downloads", "The two architecture figures are vector drawings and can be used in a report, a paper or slides.", files),
+    ...sec("kit", "For a talk or an exam", null, kit),
     ...sec("cite", "Cite this work", null, h("div", { class: "panel pad", id: "cite-b" })),
     ...sec("faq", "Questions and answers", null, qa),
     ...sec("tech", "Technical details", null, tech)].filter(Boolean));
   renderCite(v);
-  subnav("#nav-about", "about", [["people", "People"], ["short", "In short"], ["data", "Test sets"], ["files", "Downloads"], ["cite", "Cite"], ["faq", "Questions"], ["tech", "Technical details"]]);
+  if (STATIC) mountOffline($("#offline"), simEnv());
+  subnav("#nav-about", "about", [["people", "People"], ["short", "In short"], ["data", "Test sets"], ["files", "Downloads"], ["kit", "For a talk"], ["cite", "Cite"], ["faq", "Questions"], ["tech", "Technical details"]]);
 }
 function renderCite(v) {
   const year = 2026, txt = `@misc{humayun${year}specguard,\n  author       = {Humayun, MD},\n  title        = {{Spec-Guard}: Specification-Guarded Visual Programs for Referring Expressions},\n  year         = {${year}},\n  howpublished = {\\url{https://mdhumayun7.github.io/spec-guard-demo/}},\n  note         = {Demo and code, commit ${v.commit}. M.Tech dissertation work, SVNIT Surat; supervisor M. A. Zaveri}\n}`;
@@ -1474,10 +1487,12 @@ async function initFindings() {
     h("div", { class: "panel pad anchor", id: "fx-fail" }, h("h2", { class: "p-h" }, "Where it goes wrong"), h("div", { id: "fails" })),
     selectivePanel(comp, P.note_a),
     costPanel(P.cost),
+    h("div", { class: "panel pad anchor", id: "fx-rel" }, h("h2", { class: "p-h" }, "The closest published systems"), h("div", { id: "related" })),
     hypPanel(P.hypotheses),
     limitsPanel(P, R),
     figuresPanel(P.figures));
-  subnav("#nav-findings", "findings", [["fx-g", "Nothing there"], ["fx-adv", "Look-alikes"], ["fx-fail", "Where it goes wrong"], ["fx-sel", "What the checks accept"], ["fx-cost", "Cost"], ["fx-hyp", "Hypotheses"], ["fx-lim", "Limits"], ["fx-figs", "Figures"]].filter(([id]) => document.getElementById(id)));
+  subnav("#nav-findings", "findings", [["fx-g", "Nothing there"], ["fx-adv", "Look-alikes"], ["fx-fail", "Where it goes wrong"], ["fx-sel", "What the checks accept"], ["fx-cost", "Cost"], ["fx-rel", "Related systems"], ["fx-hyp", "Hypotheses"], ["fx-lim", "Limits"], ["fx-figs", "Figures"]].filter(([id]) => document.getElementById(id)));
+  mountRelated($("#related"), simEnv()).catch(e => $("#related").replaceChildren(h("p", { class: "muted" }, e.message)));
   await mountFails($("#fails"), simEnv()).catch(e => $("#fails").replaceChildren(h("p", { class: "muted" }, e.message)));
 }
 
