@@ -32,6 +32,7 @@
     </a>
     <nav class="tabs" aria-label="Sections">
       <a href="#overview">Overview</a>
+      <a href="#guide">Site guide</a>
       <a href="#how">How it works</a>
       <a href="#live">Live demo</a>
       <a href="#explorer">Explorer</a>
@@ -62,6 +63,7 @@
           <a class="btn" href="#how?at=films">Watch the videos</a>
         </div>
         <ul class="todo">
+          <li><a href="#guide">Find your way with the site guide</a><span>What is where, what you can test, and what should happen.</span></li>
           <li><a href="#how?sys=guard&amp;view=cmp">Compare side by side</a><span>One question, answered by every system and every prompt.</span></li>
           <li><a href="#live?at=play">Move things in the playground</a><span>Drag an object and watch the rows, the count and the answer change.</span></li>
           <li><a href="#live?at=challenge">Play against the systems</a><span>Draw the box yourself on five test pictures.</span></li>
@@ -108,6 +110,15 @@
   </section>
 
   <!-- How it works -->
+  <section class="view" id="v-guide" aria-labelledby="h-guide">
+    <div class="view-head">
+      <div><h1 id="h-guide">Site guide</h1>
+        <p>What is on this site and where, what you can test and what should happen then, and which part does the work.</p></div>
+    </div>
+    <div class="subnav-w" id="nav-guide"></div>
+    <div id="guide-b"></div>
+  </section>
+
   <section class="view" id="v-how" aria-labelledby="h-how">
     <div class="view-head">
       <div><h1 id="h-how">How it works</h1>
@@ -306,7 +317,7 @@
 
 <footer class="foot"><div>
   <p><b>Spec-Guard</b> MD Humayun (P25IS016), M.Tech CSE (Information Security and Privacy). Supervisor: Prof. Mukesh A. Zaveri. Sardar Vallabhbhai National Institute of Technology, Surat.</p>
-  <nav class="foot-l" aria-label="More"><button type="button" class="linkbtn" data-tour>Tour</button><a href="#how?at=films">Videos</a><a href="#how?at=words">Glossary</a><a href="#about?at=files">Downloads</a><a href="#about?at=cite">Cite</a><a href="https://github.com/mdhumayun7/spec-guard" rel="noopener" target="_blank">Code and results</a><span id="foot-ver" class="num"></span></nav>
+  <nav class="foot-l" aria-label="More"><a href="#guide">Site guide</a><button type="button" class="linkbtn" data-tour>Tour</button><a href="#how?at=films">Videos</a><a href="#how?at=words">Glossary</a><a href="#about?at=files">Downloads</a><a href="#about?at=cite">Cite</a><a href="https://github.com/mdhumayun7/spec-guard" rel="noopener" target="_blank">Code and results</a><span id="foot-ver" class="num"></span></nav>
 </div></footer>
 <div class="tip" id="tip" aria-hidden="true"></div>
 </body>

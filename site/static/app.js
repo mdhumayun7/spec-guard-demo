@@ -7,6 +7,7 @@ import { strip } from "./arch.js";
 import { mountChallenge, mountFails, mountRelated, startTour } from "./extras.js";
 import { mountPhoto } from "./photo.js";
 import { mountPlay } from "./play.js";
+import { mountGuide } from "./guide.js";
 import { mountOffline } from "./offline.js";
 import { data as simData } from "./sim.js";
 
@@ -214,7 +215,7 @@ async function loadHealth() {
   try {
     S.health = await api("/health");
     const st = $("#status"), m = S.health.mode;
-    const txt = m === "live" ? `Live on ${S.health.gpu ? S.health.gpu.name : "GPU"}` : S.health.static || m === "offline" ? "Archived and recorded runs" : "Interface test: models mocked";
+    const txt = m === "live" ? `Live on ${S.health.gpu ? S.health.gpu.name : "GPU"}` : S.health.static || m === "offline" ? "Archived runs" : "Interface test: models mocked";
     st.innerHTML = `<span class="dot ${m === "live" ? "live" : "off"}"></span><span class="txt">${esc(txt)}${S.health.busy ? ", running a query" : ""}</span>`;
     st.title = S.health.static ? "This public page has no GPU. It shows archived test runs and recorded live runs." : `Code ${S.health.commit}, started ${S.health.started}`;
     $("#foot-ver").textContent = S.health.static ? `Version ${S.health.commit}` : `Version ${S.health.commit}, started ${S.health.started}`;
@@ -223,8 +224,8 @@ async function loadHealth() {
   }
 }
 
-const VIEWS = ["overview", "how", "live", "explorer", "findings", "results", "models", "about"];
-const TITLES = { overview: "Spec-Guard: visual programs you can check", how: "How it works", live: "Live demo", explorer: "Test set explorer", findings: "Findings", results: "Results", models: "Models", about: "About" };
+const VIEWS = ["overview", "guide", "how", "live", "explorer", "findings", "results", "models", "about"];
+const TITLES = { overview: "Spec-Guard: visual programs you can check", guide: "Site guide", how: "How it works", live: "Live demo", explorer: "Test set explorer", findings: "Findings", results: "Results", models: "Models", about: "About" };
 let HOW = null, PHOTO = null, PLAY = null;
 async function route() {
   let raw = location.hash.slice(1) || "overview";
@@ -237,8 +238,8 @@ async function route() {
   document.title = v === "overview" ? TITLES.overview : `${TITLES[v]} | Spec-Guard`;
   const params = new URLSearchParams(qs || "");
   if (v !== "how") { if (HOW) HOW.stop(); $$("#how-films video").forEach(x => x.pause()); }
-  if (v !== "live" && PHOTO) PHOTO.stop();
-  const done = ({ overview: initOverview, how: () => initHow(params), findings: initFindings, live: () => initLive(params), explorer: () => initExplorer(params), results: initResults, models: initModels, about: initAbout })[v]();
+  if (v !== "live" && PHOTO) { PHOTO.stop(); PLAY.stop(); }
+  const done = ({ overview: initOverview, guide: initGuide, how: () => initHow(params), findings: initFindings, live: () => initLive(params), explorer: () => initExplorer(params), results: initResults, models: initModels, about: initAbout })[v]();
   const at = params.get("at");
   Promise.resolve(done).then(() => setTimeout(reach, 900)).catch(() => {});
   if (at) { await done; if (location.hash.slice(1) === raw || raw.startsWith("how?at=parts")) goTo(at); }
@@ -363,13 +364,27 @@ const MODE_NOTE = {
   openref: "For counting questions, for every match, and for things that may not be there. The answer is a set of boxes and may be empty (registered in E28).",
   refcoco: "For sentences that point to one object. The program and its answer are checked; if a check fails, the detector answers. Always one box (registered in E24)."
 };
+/* ------------------------------------------------------------------ site guide */
+function initGuide() {
+  if (S.inited.guide) return;
+  S.inited.guide = true;
+  subnav("#nav-guide", "guide", [["g-start", "Where to start"], ["g-map", "Map"], ["g-test", "What you can test"], ["g-who", "Which part does what"], ["g-read", "What the marks mean"]]);
+  mountGuide($("#guide-b"), simEnv(), () => startTour(simEnv(), () => HOW));
+}
+
+/** Links into the playground: s holds a scene, do names a picture, a challenge or the guessing game, tab one of the panels. */
+function openPlay(p) {
+  if (!p || p.get("at") !== "play") return;
+  if (p.has("s")) PLAY.open(p.get("s")); else if (p.has("do")) PLAY.start(p.get("do"));
+  if (p.has("tab")) PLAY.tab(p.get("tab"));
+}
 async function initLive(params) {
-  if (params && params.has("s") && PLAY) PLAY.open(params.get("s"));
+  if (PLAY) openPlay(params);
   if (S.inited.live) return;
   S.inited.live = true;
   subnav("#nav-live", "live", [["run-q", "Run a query"], ["play", "Playground"], ["photo", "A picture of your own"], ["challenge", "You against the systems"]]);
   PLAY = mountPlay($("#play-b"), simEnv());
-  if (params && params.has("s")) PLAY.open(params.get("s"));
+  openPlay(params);
   mountChallenge($("#chl"), simEnv());
   PHOTO = mountPhoto($("#photo-b"), simEnv(), p => { PLAY.photo(p); goTo("play"); });
   const off = S.health && S.health.mode === "offline";

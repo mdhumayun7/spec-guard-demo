@@ -232,7 +232,8 @@ const STOPS = [
   { go: "live?at=challenge", at: "#challenge", t: "Your turn", d: "Draw the box yourself on five test pictures and compare it with the two systems." },
   { go: "findings?at=fx-fail", at: "#fx-fail", t: "Where it goes wrong", d: "Every wrong answer, sorted by what went wrong. The pictures are the first of each kind, not chosen ones." },
   { go: "results?at=res-best", at: "#res-best", t: "All results", d: "The best score of every model on every test set. Each number is read from an archived result file." },
-  { go: "about", at: "#people", t: "Who made it", d: "The people, the data that was used, the figures to download and how to cite the work. This is the end of the tour." }
+  { go: "about", at: "#people", t: "Who made it", d: "The people, the data that was used, the figures to download and how to cite the work." },
+  { go: "guide?at=g-map", at: "#g-map", t: "Where everything is", d: "The site guide lists every page, what you can test and what should happen. This is the end of the tour." }
 ];
 let T = null;
 export function startTour(E, sim) {

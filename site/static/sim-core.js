@@ -119,7 +119,7 @@ export function orderFrom(boxes, side) {
   const ps = dedup(boxes), c = horizontal(side) ? cx : cy, dir = side === "right" || side === "bottom" ? -1 : 1;
   return ps.map((b, i) => [b, i]).sort((p, q) => dir * (c(p[0]) - c(q[0])) || p[1] - q[1]).map(p => p[0]);
 }
-export function groupLines(boxes, side) {
+export function groupLines(boxes, side, alpha = ALPHA) {
   const ps = dedup(boxes);
   if (!ps.length) return [];
   const c = horizontal(side) ? cx : cy, ext = horizontal(side) ? b => b[2] - b[0] : b => b[3] - b[1];
@@ -128,20 +128,20 @@ export function groupLines(boxes, side) {
   const lines = [[order[0]]];
   for (const b of order.slice(1)) {
     const cur = lines[lines.length - 1];
-    if (c(b) - c(cur[cur.length - 1]) > ALPHA * med) lines.push([b]); else cur.push(b);
+    if (c(b) - c(cur[cur.length - 1]) > alpha * med) lines.push([b]); else cur.push(b);
   }
   if (side === "right" || side === "bottom") lines.reverse();
   return lines;
 }
 
-/** Runs the template program on a set of detections and keeps every intermediate value. */
-export function runTemplate(t, found) {
+/** Runs the template program on a set of detections and keeps every intermediate value. Another limit than ALPHA is a what-if of the playground. */
+export function runTemplate(t, found, alpha = ALPHA) {
   const cl = t.clauses, out = { found, kept: dedup(found), lines: null, lineIndex: null, line: null, side1: null, seq: null, side2: null, k: null, answer: null, why: "" };
   let pool = found;
   if (cl.length === 2 && horizontal(cl[0][0]) === horizontal(cl[1][0])) { out.why = "both clauses count along the same axis"; return out; }
   if (cl.length === 2 || cl[0][2] !== null) {
     const [s1, k1] = cl[0];
-    out.side1 = s1; out.lines = groupLines(found, s1); out.lineIndex = k1;
+    out.side1 = s1; out.lines = groupLines(found, s1, alpha); out.lineIndex = k1;
     if (out.lines.length < k1) { out.why = `only ${out.lines.length} ${horizontal(s1) ? "columns" : "rows"} found`; return out; }
     out.line = pool = out.lines[k1 - 1];
   }
