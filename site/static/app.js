@@ -1369,14 +1369,13 @@ async function initAbout() {
     P.refadv ? row("Ref-Adv-s", n0(P.refadv.scores.specguard.all.n), "One object among look-alikes", "ICLR 2026. Numbers only.") : null))),
     h("p", { class: "note" }, "testB of RefCOCO and RefCOCO+ was used for the first time in the registered confirmation (E24)."));
   /* ---- files */
-  const F = f => new URL(f, import.meta.url).href, gh = "https://github.com/mdhumayun7/spec-guard";
+  const F = f => new URL(f, import.meta.url).href;
   const file = (t, d, ...links) => h("li", {}, h("div", {}, h("b", {}, t), h("span", {}, d)), h("p", {}, ...links));
   const files = h("ul", { class: "panel files" },
     file("Architecture of Spec-Guard", "Nine numbered blocks, vector drawing.", ...figLinks("fig_pipeline")), file("Architecture of the decidable router", "Seven numbered blocks, vector drawing.", ...figLinks("fig_route")),
     file("Video: both systems, the short version", "Two and a half minutes, narrated in English, with captions.", h("a", { href: F("media/short.mp4"), download: "short.mp4" }, "MP4"), ", ", h("a", { href: F("media/short.hi.vtt"), download: "short.hi.vtt" }, "Hindi subtitles")),
     file("Video: the decidable router", "Narrated in English, with captions.", h("a", { href: F("media/router.mp4"), download: "router.mp4" }, "MP4"), ", ", h("a", { href: F("media/router.hi.vtt"), download: "router.hi.vtt" }, "Hindi subtitles")), file("Video: Spec-Guard", "Narrated in English, with captions.", h("a", { href: F("media/guard.mp4"), download: "guard.mp4" }, "MP4"), ", ", h("a", { href: F("media/guard.hi.vtt"), download: "guard.hi.vtt" }, "Hindi subtitles")),
-    file("Code, prompts and archived results", "The scripts of every experiment beside the files they wrote.", h("a", { href: gh, rel: "noopener", target: "_blank" }, "GitHub")),
-    file("Register of experiments and of deviations", "What was planned, what was changed and why.", h("a", { href: `${gh}/blob/main/docs/experiments.md`, rel: "noopener", target: "_blank" }, "Experiments"), ", ", h("a", { href: `${gh}/blob/main/docs/deviations.md`, rel: "noopener", target: "_blank" }, "Deviations")));
+    file("Code, prompts and archived results", "With the register of experiments and of deviations: what was planned, what was changed and why.", "The repository is private. The author gives access for review on request."));
   /* ---- for a talk or an exam */
   const kit = h("div", { class: "about" },
     card("Handout", "One sheet, two sides: both figures, two worked examples, the main numbers with their limits, and a QR code to this page.", h("p", {}, h("a", { href: F("files/spec_guard_handout.pdf"), download: "spec_guard_handout.pdf" }, "Download the PDF")),
@@ -1424,7 +1423,7 @@ function renderCite(v) {
   const year = 2026, txt = `@misc{humayun${year}specguard,\n  author       = {Humayun, MD},\n  title        = {{Spec-Guard}: Specification-Guarded Visual Programs for Referring Expressions},\n  year         = {${year}},\n  howpublished = {\\url{https://mdhumayun7.github.io/spec-guard-demo/}},\n  note         = {Demo and code, commit ${v.commit}. M.Tech dissertation work, SVNIT Surat; supervisor M. A. Zaveri}\n}`;
   const btn = h("button", { type: "button", class: "btn sm" }, "Copy the entry");
   btn.addEventListener("click", async () => { try { await navigator.clipboard.writeText(txt); btn.textContent = "Copied"; } catch { btn.textContent = "Select and copy the text"; } setTimeout(() => (btn.textContent = "Copy the entry"), 1800); });
-  $("#cite-b").replaceChildren(h("p", { class: "muted" }, "Every number on this site is read from result files in the public repository, next to the scripts that produced them: ", h("a", { href: "https://github.com/mdhumayun7/spec-guard", rel: "noopener", target: "_blank" }, "github.com/mdhumayun7/spec-guard"), "."),
+  $("#cite-b").replaceChildren(h("p", { class: "muted" }, "Every number on this site is read from the archived result files of the project, which stand next to the scripts that produced them. The repository is private; the author gives access for review on request."),
     h("pre", { class: "cite" }, txt), btn);
 }
 
